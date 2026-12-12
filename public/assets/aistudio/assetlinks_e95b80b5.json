@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "in.smsportslive.www.twa",
+        "sha256_cert_fingerprints": ["55:1D:3A:E9:8B:8C:51:12:71:7F:6D:E6:36:1A:55:2F:9C:E4:8D:58:A8:C4:C9:F9:E0:28:97:A4:97:6B:27:94"]
+      }
+    }]

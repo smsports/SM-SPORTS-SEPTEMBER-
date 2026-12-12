@@ -1121,7 +1121,7 @@ app.get('/.well-known/assetlinks.json', async (_req: Request, res: Response) => 
                     const data = parseFirestoreFields(json.fields);
                     if (typeof data.assetLinksJson === 'string' && data.assetLinksJson.trim()) {
                         const parsed = JSON.parse(data.assetLinksJson);
-                        if (Array.isArray(parsed)) {
+                        if (Array.isArray(parsed) && parsed.length > 0) {
                             return res.status(200).json(parsed);
                         }
                     }
