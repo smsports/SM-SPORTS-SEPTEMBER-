@@ -2923,7 +2923,7 @@ const PlayerRegistration: React.FC = () => {
                                                         <div className="text-center p-4">
                                                             <Loader2 className={`w-8 h-8 animate-spin mx-auto mb-2 ${isClassicNeon || isNavyGolden ? 'text-[#A6FF00]' : 'text-amber-500'}`} />
                                                             <p className={`text-[10px] font-black uppercase tracking-widest ${isClassicNeon || isNavyGolden ? 'text-[#A6FF00]' : 'text-amber-500'}`}>Uploading Image...</p>
-                                                            <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-1">Images over 1MB compressed to 1MB</p>
+                                                            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mt-1">Original high-res photos supported (up to 10MB)</p>
                                                         </div>
                                                     ) : profilePic ? (
                                                         <div className="w-full h-full bg-white relative group">
@@ -2938,7 +2938,7 @@ const PlayerRegistration: React.FC = () => {
                                                                 <Upload className={`w-8 h-8 ${isClassicNeon || isNavyGolden ? 'text-[#A6FF00]' : 'text-amber-500'}`} />
                                                             </div>
                                                             <p className={`text-[10px] font-black uppercase tracking-widest ${isClassicNeon || isNavyGolden ? 'text-[#A6FF00]/50' : 'text-amber-500'}/50`}>{isClassicNeon || isNavyGolden ? 'Upload Photo' : 'Upload Portrait'}</p>
-                                                            <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-1">Any file size accepted • Auto-optimized</p>
+                                                            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mt-1">Original high-res photos supported (up to 10MB)</p>
                                                         </div>
                                                     )}
                                                     <input ref={profileInputRef} type="file" className="hidden" accept="image/*" onChange={handlePhotoUpload} />
@@ -3808,7 +3808,7 @@ const PlayerRegistration: React.FC = () => {
                                                 <div className="text-center p-4">
                                                     <Loader2 className={`w-8 h-8 animate-spin mx-auto mb-2 ${isClassicNeon ? 'text-[#A6FF00]' : isNavyGolden ? 'text-[#ffd700]' : 'text-amber-500'}`} />
                                                     <p className={`text-[10px] font-black uppercase tracking-widest ${isClassicNeon ? 'text-[#A6FF00]' : isNavyGolden ? 'text-[#ffd700]' : 'text-amber-500'}`}>Uploading Image...</p>
-                                                    <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-1">Any file size accepted • Auto-optimized</p>
+                                                    <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mt-1">Original high-res photos supported (up to 10MB)</p>
                                                 </div>
                                             ) : profilePic ? (
                                                 <div className="w-full h-full relative group">
@@ -3821,7 +3821,7 @@ const PlayerRegistration: React.FC = () => {
                                                 <div className="text-center">
                                                     <Upload className={`w-8 h-8 mx-auto mb-2 ${isClassicNeon ? 'text-[#A6FF00]' : isNavyGolden ? 'text-[#ffd700]' : isAdvaya ? 'text-amber-900' : 'text-gray-300'}`} />
                                                     <p className={`text-[10px] font-black uppercase tracking-widest ${isClassicNeon ? 'text-[#A6FF00]' : isNavyGolden ? 'text-[#ffd700]' : isAdvaya ? 'text-amber-900' : 'text-gray-400'}`}>{isClassicNeon || !isAdvaya ? 'Select Photo' : 'Select Image'}</p>
-                                                    <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-1">Any file size accepted • Auto-optimized</p>
+                                                    <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mt-1">Original high-res photos supported (up to 10MB)</p>
                                                 </div>
                                             )}
                                         </div>

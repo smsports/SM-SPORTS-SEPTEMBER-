@@ -141,12 +141,12 @@ export const RegistrationPopupModal: React.FC<RegistrationPopupModalProps> = ({
 
                         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
                             {popup.imageUrl && (
-                                <div className={`rounded-xl overflow-hidden border ${dividerClass} bg-black/20`}>
+                                <div className={`rounded-2xl overflow-hidden border ${dividerClass} bg-black/20 shadow-xl`}>
                                     <img
                                         src={popup.imageUrl}
                                         alt={popup.title || 'Registration notice'}
                                         referrerPolicy="no-referrer"
-                                        className="w-full max-h-72 object-contain mx-auto block"
+                                        className="w-full h-auto max-h-[65vh] object-contain mx-auto block"
                                     />
                                 </div>
                             )}

@@ -221,11 +221,12 @@ export const fastCompressImageToBlob = async (
 
 /**
  * Uploads a Blob or File directly to Firebase Storage and returns the permanent HTTPS download URL.
+ * Preserves original resolution, byte streams, and MIME types up to 10MB+.
  */
 export const uploadFileToStorage = async (
     fileOrBlob: Blob | File,
     path: string,
-    timeoutMs: number = 7000
+    timeoutMs?: number
 ): Promise<string | null> => {
     if (!storage) {
         console.warn("Firebase Storage is not initialized.");
@@ -235,19 +236,23 @@ export const uploadFileToStorage = async (
     try {
         await ensureAuthForStorage();
         const fileRef = storage.ref(path);
+        const contentType = (fileOrBlob as any).type || 'image/jpeg';
         const metadata = {
-            contentType: fileOrBlob.type || 'image/jpeg',
+            contentType,
             cacheControl: 'public,max-age=31536000'
         };
 
         const uploadTask = fileRef.put(fileOrBlob, metadata);
 
-        // 7s timeout: if mobile connection hangs or storage bucket is unreachable, quickly proceed to safe compressed fallback
+        // Dynamically scale timeout for large files (e.g. 10MB file -> up to 60s timeout)
+        const sizeMb = ((fileOrBlob as any).size || 0) / (1024 * 1024);
+        const effectiveTimeout = timeoutMs || Math.max(30000, Math.ceil(sizeMb * 6000));
+
         const timeoutPromise = new Promise<never>((_, reject) => {
             setTimeout(() => {
                 try { uploadTask.cancel(); } catch (_) {}
                 reject(new Error('STORAGE_TIMEOUT'));
-            }, timeoutMs);
+            }, effectiveTimeout);
         });
 
         const snapshot = await Promise.race([uploadTask, timeoutPromise]);
@@ -262,10 +267,11 @@ export const uploadFileToStorage = async (
 };
 
 /**
- * Uploads an image or document file to Firebase Storage and returns the permanent Storage download URL.
- * Automatically accepts File, Blob, or Data URL.
- * Optimizes the image before upload to minimize bandwidth, then uploads directly to Firebase Storage.
- * If Firebase Storage is unavailable, falls back to a safely bounded compressed Data URL.
+ * Uploads an image or document file directly to Firebase Storage and returns the permanent Storage download URL.
+ * Accepts original File, Blob, or Data URL.
+ * Preserves the 100% original image quality, exact resolution, and original MIME type (PNG, JPEG, WebP)
+ * with zero downscaling or blurriness, even for large images up to 10MB+.
+ * Falls back to safe inline storage only if Firebase Storage is completely unreachable.
  */
 export const uploadImageOrFallback = async (
     file: File | Blob | string,
@@ -280,15 +286,37 @@ export const uploadImageOrFallback = async (
         return file;
     }
 
-    // Determine extension
+    // Determine original MIME type and extension
     let ext = 'jpg';
-    if (typeof file !== 'string' && (file as any).name) {
-        ext = (file as any).name.split('.').pop()?.toLowerCase() || 'jpg';
+    let mimeType = 'image/jpeg';
+
+    if (typeof file !== 'string') {
+        const rawType = (file as any).type?.toLowerCase() || '';
+        const rawName = (file as any).name?.toLowerCase() || '';
+        if (rawType) {
+            mimeType = rawType;
+            if (rawType.includes('png')) ext = 'png';
+            else if (rawType.includes('webp')) ext = 'webp';
+            else if (rawType.includes('gif')) ext = 'gif';
+            else if (rawType.includes('svg')) ext = 'svg';
+            else if (rawType.includes('jpeg') || rawType.includes('jpg')) ext = 'jpg';
+        } else if (rawName) {
+            const nameExt = rawName.split('.').pop()?.toLowerCase() || 'jpg';
+            ext = nameExt === 'jpeg' ? 'jpg' : nameExt;
+            if (ext === 'png') mimeType = 'image/png';
+            else if (ext === 'webp') mimeType = 'image/webp';
+            else if (ext === 'svg') mimeType = 'image/svg+xml';
+            else if (ext === 'gif') mimeType = 'image/gif';
+        }
     } else if (typeof file === 'string' && file.startsWith('data:')) {
-        const mimeMatch = file.substring(0, 30).match(/:(.*?);/);
+        const mimeMatch = file.substring(0, 40).match(/data:([^;]+);/);
         if (mimeMatch && mimeMatch[1]) {
-            ext = mimeMatch[1].split('/')[1] || 'jpg';
-            if (ext === 'jpeg') ext = 'jpg';
+            mimeType = mimeMatch[1].toLowerCase();
+            if (mimeType.includes('png')) ext = 'png';
+            else if (mimeType.includes('webp')) ext = 'webp';
+            else if (mimeType.includes('gif')) ext = 'gif';
+            else if (mimeType.includes('svg')) ext = 'svg';
+            else if (mimeType.includes('jpeg') || mimeType.includes('jpg')) ext = 'jpg';
         }
     }
 
@@ -297,27 +325,37 @@ export const uploadImageOrFallback = async (
     const sanitizedCategory = category.replace(/[^a-zA-Z0-9_-]/g, '_');
     const path = `auctions/${auctionId}/registrations/${sanitizedCategory}_${timestamp}_${random}.${ext}`;
 
-    // Step 1: Rapidly compress in browser (100-200ms) to ~70-120KB before uploading
+    // Prepare original blob without any lossy downscaling or dimension clamping
     let blobToUpload: Blob;
-    let fallbackDataUrl: string;
+    if (typeof file === 'string') {
+        blobToUpload = dataUrlToBlob(file);
+    } else {
+        blobToUpload = file;
+    }
 
+    // Step 1: Upload original pristine file (up to 10MB+) directly to Firebase Storage
     try {
-        const fastResult = await fastCompressImageToBlob(file, 800, 800, 0.80);
-        blobToUpload = fastResult.blob;
-        fallbackDataUrl = fastResult.dataUrl;
-    } catch {
-        fallbackDataUrl = typeof file === 'string' ? file : await fileToDataUrl(file);
-        blobToUpload = typeof file === 'string' ? dataUrlToBlob(file) : file;
+        const storageUrl = await uploadFileToStorage(blobToUpload, path);
+        if (storageUrl) {
+            return storageUrl;
+        }
+    } catch (err) {
+        console.warn("Direct storage upload failed, attempting fallback:", err);
     }
 
-    // Step 2: Upload small (70KB) blob to Firebase Storage (takes < 0.5s on most networks)
-    const storageUrl = await uploadFileToStorage(blobToUpload, path, 6000);
-    if (storageUrl) {
-        return storageUrl;
+    // Step 2: Fallback ONLY when Firebase Storage is unreachable/offline:
+    // Safely bounded so Firestore document limits (1MB) are not breached
+    if (typeof file === 'string') {
+        if (file.length <= 450000) {
+            return file;
+        }
+        return await compressImage(file, compressType);
+    } else {
+        if (file.size <= 350 * 1024) {
+            return await fileToDataUrl(file);
+        }
+        return await compressImage(file, compressType);
     }
-
-    // Step 3: Instant fallback to safely bounded data URL (< 80KB) if Storage was unreachable
-    return fallbackDataUrl;
 };
 
 /**
@@ -581,18 +619,18 @@ export const ensurePayloadWithinLimit = async (
  * Ensures crystal-clear visual quality while strictly preventing the 1,048,576 bytes limit error.
  */
 export const SAFE_IMAGE_SIZES: Record<ImageUploadType, { maxWidth: number; maxHeight: number; maxChars: number; initialQuality: number }> = {
-    PROFILE: { maxWidth: 800, maxHeight: 800, maxChars: 180000, initialQuality: 0.82 },
-    PAYMENT: { maxWidth: 900, maxHeight: 1200, maxChars: 220000, initialQuality: 0.80 },
-    LOGO: { maxWidth: 400, maxHeight: 400, maxChars: 60000, initialQuality: 0.85 },
-    REG_LOGO: { maxWidth: 400, maxHeight: 400, maxChars: 60000, initialQuality: 0.85 },
-    QR: { maxWidth: 500, maxHeight: 500, maxChars: 70000, initialQuality: 0.85 },
-    BANNER: { maxWidth: 1200, maxHeight: 600, maxChars: 160000, initialQuality: 0.80 },
-    REG_BANNER: { maxWidth: 1200, maxHeight: 600, maxChars: 160000, initialQuality: 0.80 },
-    POSTER: { maxWidth: 900, maxHeight: 1200, maxChars: 200000, initialQuality: 0.80 },
-    REG_WELCOME_POSTER: { maxWidth: 900, maxHeight: 1200, maxChars: 200000, initialQuality: 0.80 },
-    MODAL: { maxWidth: 800, maxHeight: 800, maxChars: 180000, initialQuality: 0.82 },
-    OVERLAY: { maxWidth: 800, maxHeight: 800, maxChars: 180000, initialQuality: 0.82 },
-    GENERAL: { maxWidth: 800, maxHeight: 800, maxChars: 180000, initialQuality: 0.82 }
+    PROFILE: { maxWidth: 1600, maxHeight: 1600, maxChars: 250000, initialQuality: 0.90 },
+    PAYMENT: { maxWidth: 1800, maxHeight: 2400, maxChars: 300000, initialQuality: 0.90 },
+    LOGO: { maxWidth: 1000, maxHeight: 1000, maxChars: 150000, initialQuality: 0.95 },
+    REG_LOGO: { maxWidth: 1000, maxHeight: 1000, maxChars: 150000, initialQuality: 0.95 },
+    QR: { maxWidth: 1000, maxHeight: 1000, maxChars: 150000, initialQuality: 0.95 },
+    BANNER: { maxWidth: 2560, maxHeight: 1440, maxChars: 350000, initialQuality: 0.92 },
+    REG_BANNER: { maxWidth: 2560, maxHeight: 1440, maxChars: 350000, initialQuality: 0.92 },
+    POSTER: { maxWidth: 2160, maxHeight: 2880, maxChars: 400000, initialQuality: 0.92 },
+    REG_WELCOME_POSTER: { maxWidth: 2160, maxHeight: 2880, maxChars: 400000, initialQuality: 0.92 },
+    MODAL: { maxWidth: 2048, maxHeight: 2048, maxChars: 350000, initialQuality: 0.92 },
+    OVERLAY: { maxWidth: 1600, maxHeight: 1600, maxChars: 250000, initialQuality: 0.90 },
+    GENERAL: { maxWidth: 2048, maxHeight: 2048, maxChars: 350000, initialQuality: 0.92 }
 };
 
 /**
@@ -744,15 +782,31 @@ export const compressImage = async (
             return typeof processedFile !== 'string' ? await fileToDataUrl(processedFile as Blob) : (file as string);
         }
 
-        // Clean white background
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const isPng = (typeof file !== 'string' && (file as any).type === 'image/png') ||
+                      (typeof file === 'string' && file.startsWith('data:image/png')) ||
+                      (typeof file !== 'string' && (file as any).name?.toLowerCase().endsWith('.png'));
+
+        // Only fill white background if not a transparent PNG
+        if (!isPng) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
 
+        // If PNG, try preserving lossless PNG if within MAX_CHARS limit
+        if (isPng) {
+            try {
+                const pngDataUrl = canvas.toDataURL('image/png');
+                if (pngDataUrl.length <= MAX_CHARS) {
+                    return pngDataUrl;
+                }
+            } catch (_) {}
+        }
+
         // Quality optimization loop to guarantee <= MAX_CHARS
-        let quality = config.initialQuality || 0.82;
+        let quality = config.initialQuality || 0.90;
         let dataUrl = canvas.toDataURL('image/jpeg', quality);
 
         if (dataUrl.length <= MAX_CHARS) {
@@ -760,7 +814,7 @@ export const compressImage = async (
         }
 
         // Iterative reduction if needed
-        for (let q = quality - 0.10; q >= 0.50; q -= 0.08) {
+        for (let q = quality - 0.08; q >= 0.60; q -= 0.06) {
             dataUrl = canvas.toDataURL('image/jpeg', q);
             if (dataUrl.length <= MAX_CHARS) {
                 return dataUrl;

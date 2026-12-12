@@ -13,7 +13,7 @@ import {
     Type as Shirt
 } from 'lucide-react';
 
-import { compressImage } from '../utils';
+import { compressImage, uploadImageOrFallback } from '../utils';
 import SuperAdminLiveStreamPanel from '../components/SuperAdminLiveStreamPanel';
 
 const SuperAdminDashboard: React.FC = () => {
@@ -287,8 +287,8 @@ const SuperAdminDashboard: React.FC = () => {
                                 </div>
                                 <input ref={logoInputRef} type="file" className="hidden" accept="image/*" onChange={async (e) => {
                                     if (e.target.files?.[0]) {
-                                        const base64 = await compressImage(e.target.files[0]);
-                                        await db.collection('appConfig').doc('globalSettings').set({ systemLogoUrl: base64 }, { merge: true });
+                                        const url = await uploadImageOrFallback(e.target.files[0], 'system', 'system_logo', 'LOGO');
+                                        await db.collection('appConfig').doc('globalSettings').set({ systemLogoUrl: url }, { merge: true });
                                         alert("Branding Synced.");
                                     }
                                 }} />
@@ -790,7 +790,7 @@ const SuperAdminDashboard: React.FC = () => {
                             if(e.target.files?.[0]) {
                                 setIsProcessing(true);
                                 try {
-                                    const img = await compressImage(e.target.files[0]);
+                                    const img = await uploadImageOrFallback(e.target.files[0], 'system', 'success_ad_poster', 'POSTER');
                                     await db.collection('appConfig').doc('globalSettings').set({ successAdPosterUrl: img }, { merge: true });
                                     alert("Add Poster Updated!");
                                 } catch (err) {
@@ -804,7 +804,7 @@ const SuperAdminDashboard: React.FC = () => {
                             if(e.target.files?.[0]) {
                                 setIsProcessing(true);
                                 try {
-                                    const img = await compressImage(e.target.files[0]);
+                                    const img = await uploadImageOrFallback(e.target.files[0], 'system', 'global_jersey', 'GENERAL');
                                     await db.collection('appConfig').doc('globalSettings').set({ globalJerseyUrl: img }, { merge: true });
                                     alert("Plain Jersey Image Updated!");
                                 } catch (err) {
@@ -818,7 +818,7 @@ const SuperAdminDashboard: React.FC = () => {
                             if(e.target.files?.[0]) {
                                 setIsProcessing(true);
                                 try {
-                                    const img = await compressImage(e.target.files[0]);
+                                    const img = await uploadImageOrFallback(e.target.files[0], 'system', 'global_jersey_overlay', 'OVERLAY');
                                     await db.collection('appConfig').doc('globalSettings').set({ globalJerseyOverlayUrl: img }, { merge: true });
                                     alert("Jersey Overlay Image Updated!");
                                 } catch (err) {
@@ -830,7 +830,7 @@ const SuperAdminDashboard: React.FC = () => {
                         }} />
                         <input type="file" id="asset-up" className="hidden" accept="image/*" onChange={async (e) => {
                             if(e.target.files?.[0]) {
-                                const img = await compressImage(e.target.files[0]);
+                                const img = await uploadImageOrFallback(e.target.files[0], 'system', 'global_asset', 'GENERAL');
                                 await db.collection('globalAssets').add({ url: img, name: 'Image ' + Date.now(), createdAt: Date.now(), type: 'BACKGROUND' });
                             }
                         }} />

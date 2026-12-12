@@ -856,8 +856,8 @@ const AuctionManage: React.FC = () => {
         if (!id) return;
         try {
             let safeSettings = { ...settingsForm };
-            if (safeSettings.logoUrl && safeSettings.logoUrl.startsWith('data:') && safeSettings.logoUrl.length > 35000) {
-                safeSettings.logoUrl = await compressImage(safeSettings.logoUrl, 'LOGO');
+            if (safeSettings.logoUrl && (safeSettings.logoUrl.startsWith('data:') || safeSettings.logoUrl.startsWith('blob:'))) {
+                safeSettings.logoUrl = await uploadImageOrFallback(safeSettings.logoUrl, id, 'auction_logo', 'LOGO');
             }
             const updateData = {
                 ...safeSettings,
@@ -879,22 +879,22 @@ const AuctionManage: React.FC = () => {
         if (!id) return;
         try {
             let safeConfig = { ...regConfig };
-            if (safeConfig.bannerUrl && safeConfig.bannerUrl.startsWith('data:') && safeConfig.bannerUrl.length > 45000) {
+            if (safeConfig.bannerUrl && (safeConfig.bannerUrl.startsWith('data:') || safeConfig.bannerUrl.startsWith('blob:'))) {
                 safeConfig.bannerUrl = await uploadImageOrFallback(safeConfig.bannerUrl, id, 'reg_banner', 'REG_BANNER');
             }
-            if (safeConfig.welcomePosterUrl && safeConfig.welcomePosterUrl.startsWith('data:') && safeConfig.welcomePosterUrl.length > 45000) {
+            if (safeConfig.welcomePosterUrl && (safeConfig.welcomePosterUrl.startsWith('data:') || safeConfig.welcomePosterUrl.startsWith('blob:'))) {
                 safeConfig.welcomePosterUrl = await uploadImageOrFallback(safeConfig.welcomePosterUrl, id, 'reg_welcome_poster', 'REG_WELCOME_POSTER');
             }
-            if (safeConfig.logoUrl && safeConfig.logoUrl.startsWith('data:') && safeConfig.logoUrl.length > 30000) {
+            if (safeConfig.logoUrl && (safeConfig.logoUrl.startsWith('data:') || safeConfig.logoUrl.startsWith('blob:'))) {
                 safeConfig.logoUrl = await uploadImageOrFallback(safeConfig.logoUrl, id, 'reg_logo', 'REG_LOGO');
             }
-            if (safeConfig.qrCodeUrl && safeConfig.qrCodeUrl.startsWith('data:') && safeConfig.qrCodeUrl.length > 30000) {
+            if (safeConfig.qrCodeUrl && (safeConfig.qrCodeUrl.startsWith('data:') || safeConfig.qrCodeUrl.startsWith('blob:'))) {
                 safeConfig.qrCodeUrl = await uploadImageOrFallback(safeConfig.qrCodeUrl, id, 'reg_qr', 'QR');
             }
             if (safeConfig.showcaseImages && Array.isArray(safeConfig.showcaseImages)) {
                 safeConfig.showcaseImages = await Promise.all(
                     safeConfig.showcaseImages.slice(0, 10).map(async (img, idx) => {
-                        if (img.imageUrl && img.imageUrl.startsWith('data:') && img.imageUrl.length > 45000) {
+                        if (img.imageUrl && (img.imageUrl.startsWith('data:') || img.imageUrl.startsWith('blob:'))) {
                             const uploaded = await uploadImageOrFallback(img.imageUrl, id, `reg_showcase_${idx}`, 'REG_BANNER');
                             return { ...img, imageUrl: uploaded };
                         }
@@ -905,7 +905,7 @@ const AuctionManage: React.FC = () => {
             if (safeConfig.formPopups && Array.isArray(safeConfig.formPopups)) {
                 safeConfig.formPopups = await Promise.all(
                     safeConfig.formPopups.slice(0, 20).map(async (p, idx) => {
-                        if (p.imageUrl && p.imageUrl.startsWith('data:') && p.imageUrl.length > 45000) {
+                        if (p.imageUrl && (p.imageUrl.startsWith('data:') || p.imageUrl.startsWith('blob:'))) {
                             const uploaded = await uploadImageOrFallback(p.imageUrl, id, `reg_popup_${p.id || idx}`, 'REG_BANNER');
                             return { ...p, imageUrl: uploaded };
                         }
@@ -1052,9 +1052,11 @@ const AuctionManage: React.FC = () => {
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'MODAL' | 'LOGO' | 'QR' | 'REG_LOGO' | 'REG_BANNER' | 'OVERLAY' | 'REG_WELCOME_POSTER') => {
         if (e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+
             if (type === 'OVERLAY' && overlayImage) {
                 try {
-                    const storageUrl = await uploadImageOrFallback(e.target.files[0], id || 'general', overlayImage.field || 'player_photo', 'PROFILE');
+                    const storageUrl = await uploadImageOrFallback(file, id || 'general', overlayImage.field || 'player_photo', 'PROFILE');
                     if (overlayImage.type === 'PLAYER') {
                         await db.collection('auctions').doc(id).collection('players').doc(overlayImage.id).update({ [overlayImage.field]: storageUrl });
                     } else {
@@ -1071,13 +1073,42 @@ const AuctionManage: React.FC = () => {
                 return;
             }
 
-            const base64 = await compressImage(e.target.files[0], type);
-            if (type === 'MODAL') setPreviewImage(base64);
-            if (type === 'LOGO') setSettingsForm({ ...settingsForm, logoUrl: base64 });
-            if (type === 'QR') setRegConfig({ ...regConfig, qrCodeUrl: base64 });
-            if (type === 'REG_LOGO') setRegConfig({ ...regConfig, logoUrl: base64 });
-            if (type === 'REG_BANNER') setRegConfig({ ...regConfig, bannerUrl: base64 });
-            if (type === 'REG_WELCOME_POSTER') setRegConfig({ ...regConfig, welcomePosterUrl: base64 });
+            // Immediate local preview for zero-latency UI feedback
+            let localPreview = '';
+            try {
+                localPreview = URL.createObjectURL(file);
+                if (type === 'MODAL') setPreviewImage(localPreview);
+                if (type === 'LOGO') setSettingsForm(prev => ({ ...prev, logoUrl: localPreview }));
+                if (type === 'QR') setRegConfig(prev => ({ ...prev, qrCodeUrl: localPreview }));
+                if (type === 'REG_LOGO') setRegConfig(prev => ({ ...prev, logoUrl: localPreview }));
+                if (type === 'REG_BANNER') setRegConfig(prev => ({ ...prev, bannerUrl: localPreview }));
+                if (type === 'REG_WELCOME_POSTER') setRegConfig(prev => ({ ...prev, welcomePosterUrl: localPreview }));
+            } catch (_) {}
+
+            // Upload 100% original file (up to 10MB+) directly to Firebase Storage with original MIME type
+            const categoryMap: Record<string, string> = {
+                MODAL: 'modal',
+                LOGO: 'auction_logo',
+                QR: 'reg_qr',
+                REG_LOGO: 'reg_logo',
+                REG_BANNER: 'reg_banner',
+                REG_WELCOME_POSTER: 'reg_welcome_poster'
+            };
+
+            try {
+                const storageUrl = await uploadImageOrFallback(file, id || 'general', categoryMap[type] || 'asset', type);
+                if (storageUrl) {
+                    if (type === 'MODAL') setPreviewImage(storageUrl);
+                    if (type === 'LOGO') setSettingsForm(prev => ({ ...prev, logoUrl: storageUrl }));
+                    if (type === 'QR') setRegConfig(prev => ({ ...prev, qrCodeUrl: storageUrl }));
+                    if (type === 'REG_LOGO') setRegConfig(prev => ({ ...prev, logoUrl: storageUrl }));
+                    if (type === 'REG_BANNER') setRegConfig(prev => ({ ...prev, bannerUrl: storageUrl }));
+                    if (type === 'REG_WELCOME_POSTER') setRegConfig(prev => ({ ...prev, welcomePosterUrl: storageUrl }));
+                    showNotification("High-resolution original image uploaded!", "success");
+                }
+            } catch (err: any) {
+                console.warn("Storage upload notice:", err);
+            }
         }
     };
 
@@ -4393,8 +4424,18 @@ const AuctionManage: React.FC = () => {
                                                 )}
                                                 <input id="regPosterInput" type="file" className="hidden" accept="image/*" onChange={async e => {
                                                     if (e.target.files?.[0]) {
-                                                        const url = await compressImage(e.target.files[0], 'REG_WELCOME_POSTER');
-                                                        setRegConfig({...regConfig, welcomePosterUrl: url});
+                                                        const file = e.target.files[0];
+                                                        const previewUrl = URL.createObjectURL(file);
+                                                        setRegConfig(prev => ({ ...prev, welcomePosterUrl: previewUrl }));
+                                                        try {
+                                                            const url = await uploadImageOrFallback(file, id || 'general', 'reg_welcome_poster', 'REG_WELCOME_POSTER');
+                                                            if (url) {
+                                                                setRegConfig(prev => ({ ...prev, welcomePosterUrl: url }));
+                                                                showNotification("High-resolution welcome poster uploaded!", "success");
+                                                            }
+                                                        } catch (err: any) {
+                                                            console.warn("Poster upload notice:", err);
+                                                        }
                                                     }
                                                 }} />
                                             </div>

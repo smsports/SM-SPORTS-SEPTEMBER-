@@ -133,6 +133,10 @@ export const RegistrationPopupsEditor: React.FC<RegistrationPopupsEditorProps> =
         if (!file) return;
         setUploadingPopupId(popupId);
         try {
+            // Immediate local preview for zero-delay visual feedback
+            const previewUrl = URL.createObjectURL(file);
+            updatePopup(popupId, { imageUrl: previewUrl });
+
             const url = await uploadImageOrFallback(
                 file,
                 auctionId || 'general',
