@@ -142,7 +142,7 @@ const webhookPaths = [
 app.post(webhookPaths, async (req, res) => {
     try {
         const signature = req.headers['x-razorpay-signature'];
-        const eventId = req.headers['x-razorpay-event-id'] || req.body?.id || `evt_${Date.now()}`;
+        const eventId = req.headers['x-razorpay-event-id'] || req.body?.event_id || req.body?.id || `evt_${Date.now()}`;
 
         if (!signature || !req.rawBody) {
             return res.status(400).json({ error: 'Missing signature or body' });
@@ -150,23 +150,32 @@ app.post(webhookPaths, async (req, res) => {
 
         const payload = req.body;
         const paymentEntity = payload?.payload?.payment?.entity;
-        const auctionId = paymentEntity?.notes?.auctionId;
-        const registrationId = paymentEntity?.notes?.registrationId;
-        const orderId = paymentEntity?.order_id;
-        const paymentId = paymentEntity?.id;
+        const orderEntity = payload?.payload?.order?.entity;
+        const paymentNotes = paymentEntity?.notes && !Array.isArray(paymentEntity.notes) ? paymentEntity.notes : {};
+        const orderNotes = orderEntity?.notes && !Array.isArray(orderEntity.notes) ? orderEntity.notes : {};
+
+        let auctionId = paymentNotes.auctionId || paymentNotes.auction_id || orderNotes.auctionId || orderNotes.auction_id || '';
+        let registrationId = paymentNotes.registrationId || paymentNotes.registration_id || orderNotes.registrationId || orderNotes.registration_id || '';
+        if (!registrationId && typeof orderEntity?.receipt === 'string' && orderEntity.receipt.startsWith('reg_')) {
+            registrationId = orderEntity.receipt.slice(4);
+        }
+
+        const orderId = paymentEntity?.order_id || orderEntity?.id || '';
+        const paymentId = paymentEntity?.id || '';
 
         const { webhookSecret } = await getAuctionRazorpayConfig(auctionId);
-        if (!webhookSecret) {
+        if (!webhookSecret || !webhookSecret.trim()) {
             return res.status(500).json({ error: 'Webhook secret is not configured' });
         }
 
-        const expectedSig = crypto.createHmac('sha256', webhookSecret).update(req.rawBody).digest('hex');
-        if (expectedSig !== signature) {
+        const expectedSig = crypto.createHmac('sha256', webhookSecret.trim()).update(req.rawBody).digest('hex');
+        const sigBuf = Buffer.from(String(signature).trim().toLowerCase(), 'utf8');
+        const expBuf = Buffer.from(expectedSig.toLowerCase(), 'utf8');
+        if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
             return res.status(400).json({ error: 'Invalid webhook signature' });
         }
 
-        // Idempotency
-        const eventRef = db.collection('webhookEvents').doc(eventId);
+        const eventRef = db.collection('webhookEvents').doc(String(eventId).replace(/[^a-zA-Z0-9_\-]/g, '_'));
         const eventDoc = await eventRef.get();
         if (eventDoc.exists && eventDoc.data()?.status === 'PROCESSED') {
             return res.status(200).json({ status: 'already_processed' });
@@ -175,49 +184,89 @@ app.post(webhookPaths, async (req, res) => {
         await eventRef.set({
             eventId,
             event: payload.event,
+            auctionId: auctionId || null,
+            orderId: orderId || null,
+            paymentId: paymentId || null,
             status: 'PROCESSING',
             receivedAt: admin.firestore.FieldValue.serverTimestamp()
         });
 
         if (payload.event === 'payment.captured' || payload.event === 'order.paid') {
-            const regRef = registrationId 
-                ? db.collection('auctions').doc(auctionId).collection('registrations').doc(registrationId)
-                : null;
+            if (auctionId) {
+                let targetRef = null;
+                let regData = null;
 
-            if (regRef) {
-                const regSnap = await regRef.get();
-                if (regSnap.exists && regSnap.data()?.paymentStatus !== 'PAID') {
-                    const regData = regSnap.data();
+                if (registrationId) {
+                    const docRef = db.collection('auctions').doc(auctionId).collection('registrations').doc(registrationId);
+                    const snap = await docRef.get();
+                    if (snap.exists) {
+                        targetRef = docRef;
+                        regData = snap.data();
+                    }
+                }
+
+                if (!targetRef && orderId) {
+                    const snap = await db.collection('auctions').doc(auctionId).collection('registrations')
+                        .where('razorpayOrderId', '==', orderId)
+                        .limit(1)
+                        .get();
+                    if (!snap.empty) {
+                        targetRef = snap.docs[0].ref;
+                        regData = snap.docs[0].data();
+                    }
+                }
+
+                if (targetRef && regData && regData.paymentStatus !== 'PAID') {
                     const auctionDoc = await db.collection('auctions').doc(auctionId).get();
-                    const isAutoApprove = !!auctionDoc.data()?.registrationConfig?.autoApprove;
+                    const auctionData = auctionDoc.data() || {};
+                    const isAutoApprove = !!auctionData.registrationConfig?.autoApprove;
 
-                    await regRef.update({
+                    const updatePayload = {
                         paymentStatus: 'PAID',
                         razorpayPaymentId: paymentId,
-                        razorpayOrderId: orderId,
-                        amountPaid: (paymentEntity?.amount || 0) / 100,
-                        status: isAutoApprove ? 'APPROVED' : 'PENDING',
+                        paymentMethod: paymentEntity?.method || 'UPI',
+                        amountPaid: Number(paymentEntity?.amount || orderEntity?.amount_paid || orderEntity?.amount || 0) / 100,
                         paymentVerifiedAt: Date.now()
-                    });
+                    };
+                    if (orderId && !regData.razorpayOrderId) updatePayload.razorpayOrderId = orderId;
+                    if (isAutoApprove && regData.status !== 'APPROVED') updatePayload.status = 'APPROVED';
 
-                    if (isAutoApprove) {
+                    await targetRef.update(updatePayload);
+
+                    if (isAutoApprove && regData.fullName) {
                         const playersCol = db.collection('auctions').doc(auctionId).collection('players');
                         const existing = await playersCol.where('name', '==', regData.fullName).get();
                         if (existing.empty) {
                             await playersCol.add({
                                 name: regData.fullName,
-                                photoUrl: regData.profilePic || '',
+                                photoUrl: regData.profilePic || regData.photoUrl || '',
                                 category: regData.category || 'Standard',
                                 role: regData.playerType || 'All Rounder',
-                                basePrice: Number(regData.basePrice) || 0,
+                                basePrice: Number(regData.basePrice) || auctionData.basePrice || 0,
                                 nationality: 'India',
                                 mobile: regData.mobile || '',
+                                gender: regData.gender || '',
+                                dob: regData.dob || '',
+                                jerseyName: regData.jerseyName || '',
+                                jerseyNumber: regData.jerseyNumber || '',
+                                jerseySize: regData.jerseySize || '',
+                                speciality: regData.playerType || 'All Rounder',
                                 stats: { matches: 0, runs: 0, wickets: 0 },
-                                registrationId: regRef.id
+                                registrationId: targetRef.id,
+                                customFields: regData
                             });
                         }
                     }
                 }
+            }
+        } else if (payload.event === 'payment.failed' && auctionId && registrationId) {
+            const failRef = db.collection('auctions').doc(auctionId).collection('registrations').doc(registrationId);
+            const failSnap = await failRef.get();
+            if (failSnap.exists && failSnap.data()?.paymentStatus !== 'PAID') {
+                await failRef.update({
+                    paymentStatus: 'FAILED',
+                    lastPaymentError: paymentEntity?.error_description || 'Payment failed'
+                });
             }
         }
 

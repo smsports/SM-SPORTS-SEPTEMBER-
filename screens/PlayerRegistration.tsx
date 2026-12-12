@@ -1375,6 +1375,8 @@ const PlayerRegistration: React.FC = () => {
             let chargeAmount: number = Math.round(finalFee * 100);
             let currencyCode: string = "INR";
 
+            let serverPersisted = false;
+
             try {
                 const res = await fetch('/api/create-razorpay-order', {
                     method: 'POST',
@@ -1391,6 +1393,7 @@ const PlayerRegistration: React.FC = () => {
                     if (orderData.orderId) {
                         orderId = orderData.orderId;
                         registrationId = orderData.registrationId;
+                        serverPersisted = !!orderData.persistedToFirestore;
                         if (orderData.amount) chargeAmount = orderData.amount;
                         if (orderData.currency) currencyCode = orderData.currency;
                         if (orderData.keyId) keyId = orderData.keyId;
@@ -1400,11 +1403,12 @@ const PlayerRegistration: React.FC = () => {
                 console.warn("[Razorpay] Backend order endpoint unreachable, using direct Firestore pre-registration fallback:", backendOrderErr);
             }
 
-            // Fallback: If backend order creation was not reached or returned non-JSON,
-            // pre-create the pending registration directly in Firestore
+            // Fallback: If backend order creation was not reached OR could not write to Firestore (no Admin creds),
+            // pre-create the pending registration directly in Firestore with the matching registrationId & razorpayOrderId
             if (!registrationId) {
                 const pendingDocRef = await db.collection('auctions').doc(id).collection('registrations').add({
                     ...cleanSubmissionData,
+                    ...(orderId ? { razorpayOrderId: orderId } : {}),
                     paymentStatus: 'PENDING_PAYMENT',
                     status: 'PENDING',
                     amountExpected: finalFee,
@@ -1415,6 +1419,20 @@ const PlayerRegistration: React.FC = () => {
                 });
                 registrationId = pendingDocRef.id;
                 console.log("[Razorpay] Pre-created pending registration in Firestore:", registrationId);
+            } else if (!serverPersisted) {
+                await db.collection('auctions').doc(id).collection('registrations').doc(registrationId).set({
+                    ...cleanSubmissionData,
+                    id: registrationId,
+                    ...(orderId ? { razorpayOrderId: orderId } : {}),
+                    paymentStatus: 'PENDING_PAYMENT',
+                    status: 'PENDING',
+                    amountExpected: finalFee,
+                    finalFeePaid: finalFee,
+                    currency: 'INR',
+                    paymentMethod: 'RAZORPAY',
+                    submittedAt: Date.now()
+                });
+                console.log("[Razorpay] Client persisted pending registration for order:", orderId, registrationId);
             }
 
             // Save pending registration id to localStorage so re-entering the page recovers state

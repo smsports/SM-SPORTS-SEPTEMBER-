@@ -308,7 +308,7 @@ const AuctionManage: React.FC = () => {
     };
 
     const copyWebhookUrl = () => {
-        const url = `${window.location.origin}/api/razorpay-webhook`;
+        const url = 'https://www.smsportslive.in/api/razorpay-webhook';
         navigator.clipboard.writeText(url);
         setWebhookCopied(true);
         setTimeout(() => setWebhookCopied(false), 3000);
@@ -3830,7 +3830,7 @@ const AuctionManage: React.FC = () => {
                                                                 <input 
                                                                     readOnly 
                                                                     className="flex-1 bg-black/50 border border-emerald-500/30 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-emerald-200 outline-none select-all"
-                                                                    value={`${window.location.origin}/api/razorpay-webhook`}
+                                                                    value="https://www.smsportslive.in/api/razorpay-webhook"
                                                                 />
                                                                 <button
                                                                     type="button"
