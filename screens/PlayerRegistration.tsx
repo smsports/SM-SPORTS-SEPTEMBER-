@@ -1,13 +1,15 @@
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { db, auth } from '../firebase';
-import { AuctionSetup, RegistrationConfig, FormField, PlayerRole } from '../types';
+import { AuctionSetup, RegistrationConfig, FormField, PlayerRole, RegistrationFormPopup, RegistrationFormSectionId } from '../types';
 import { Upload, Calendar, CheckCircle, AlertTriangle, ArrowUpCircle, FileText, Home, ArrowLeft, Loader2, CreditCard, QrCode, ShieldCheck, AlignLeft, Sword, Shield, Trophy as TrophyIcon, Zap, Megaphone, Users, XCircle, X, Phone, MapPin, Clock, Trophy, Share2, ChevronRight, ChevronLeft, User, Info, ChevronDown, Award, Star, Check, Plus, UserPlus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuction } from '../hooks/useAuction';
 import { compressImage, uploadImageOrFallback, uploadBase64FieldsToStorage, ensurePayloadWithinLimit, fastCompressImageToBlob } from '../utils';
+import { RegistrationPopupModal } from '../components/RegistrationPopupModal';
+import { REGISTRATION_SECTION_OPTIONS, getEffectiveRegistrationPopups } from '../components/RegistrationPopupsEditor';
 
 const TournamentFileInput = ({ label, value, onChange, required, theme, auctionId }: any) => {
     const fileRef = useRef<HTMLInputElement>(null);
@@ -535,9 +537,14 @@ const PlayerRegistration: React.FC = () => {
     const [isRazorpayLoaded, setIsRazorpayLoaded] = useState(false);
     const [showBattleEntrance, setShowBattleEntrance] = useState(false);
     const [battleStarted, setBattleStarted] = useState(isAdminParam);
-    const [showWelcomePopup, setShowWelcomePopup] = useState(false);
-    const [welcomeTimer, setWelcomeTimer] = useState(0);
     const [hasSeenWelcome, setHasSeenWelcome] = useState(false);
+    const [popupQueue, setPopupQueue] = useState<Array<{ popup: RegistrationFormPopup; sectionId: RegistrationFormSectionId }>>([]);
+    const popupQueueRef = useRef<Array<{ popup: RegistrationFormPopup; sectionId: RegistrationFormSectionId }>>([]);
+    const shownPageKeysRef = useRef<Set<string>>(new Set());
+    const shownPopupIdsRef = useRef<Set<string>>(new Set());
+    const lastActiveMultiStepSectionRef = useRef<RegistrationFormSectionId | null>(null);
+    const pendingAfterPopupActionRef = useRef<(() => void) | null>(null);
+    const defaultFormRef = useRef<HTMLFormElement | null>(null);
     const [showPoster, setShowPoster] = useState(false);
     const [agreedToRules, setAgreedToRules] = useState(false);
     const [approvedCount, setApprovedCount] = useState(0);
@@ -717,6 +724,17 @@ const PlayerRegistration: React.FC = () => {
     const isAdvaya = config?.theme?.toUpperCase() === 'ADVAYA';
     const isNavyGolden = config?.theme?.toUpperCase() === 'NAVY_GOLDEN';
     const isClassicNeon = config?.theme?.toUpperCase() === 'CLASSIC_NEON';
+    const isMultiStepTheme = isAdvaya || isNavyGolden || isClassicNeon;
+
+    const activeStepList = useMemo(() => [
+        ...(!isAdminMode ? [{ id: 'details' as RegistrationFormSectionId, label: isClassicNeon ? 'OVERVIEW' : isAdvaya ? 'Info' : 'Information' }] : []),
+        { id: 'personal' as RegistrationFormSectionId, label: isClassicNeon ? 'PROFILE' : isAdvaya ? 'Contact' : 'Details' },
+        { id: 'role' as RegistrationFormSectionId, label: isClassicNeon ? 'ROLE' : isAdvaya ? 'Role' : 'Position' },
+        ...(config?.customFields && config.customFields.length > 0 ? [{ id: 'custom' as RegistrationFormSectionId, label: isClassicNeon ? 'DETAILS' : isAdvaya ? 'Profile' : 'Skills' }] : []),
+        ...(config?.jerseyDetailsEnabled ? [{ id: 'jersey' as RegistrationFormSectionId, label: isClassicNeon ? 'KIT' : 'Jersey' }] : []),
+        ...(config?.includePayment && config.paymentMethod === 'MANUAL' && !isAdminMode ? [{ id: 'payment' as RegistrationFormSectionId, label: isClassicNeon ? 'PAYMENT' : isAdvaya ? 'Fee' : 'Payment' }] : []),
+        { id: 'rules' as RegistrationFormSectionId, label: isClassicNeon ? 'TERMS' : isAdvaya ? 'Rules' : (isAdminMode ? 'Review & Save' : 'Rules') }
+    ], [isAdminMode, isClassicNeon, isAdvaya, config?.customFields, config?.jerseyDetailsEnabled, config?.includePayment, config?.paymentMethod]);
 
     const isCodeFeeWaived = Boolean(validatedOrganiserCode?.waiveFee);
     const discountAmount = isAdminMode
@@ -770,24 +788,116 @@ const PlayerRegistration: React.FC = () => {
         return () => { if (document.body.contains(script)) document.body.removeChild(script); };
     }, []);
 
-    useEffect(() => {
-        if (!isAdminMode && config?.welcomePopup?.isEnabled && !loading && !error) {
-            setShowWelcomePopup(true);
-            setWelcomeTimer(config.welcomePopup.autoCloseTimer);
+    const effectivePopups = useMemo(() => getEffectiveRegistrationPopups(config), [config]);
+
+    const triggerPopupsForSection = useCallback((sectionId: RegistrationFormSectionId, opts?: { onComplete?: () => void }): boolean => {
+        if (isAdminMode || !config || effectivePopups.length === 0) return false;
+
+        const matching = effectivePopups.filter((p) => {
+            if (!p.isEnabled) return false;
+            if (!Array.isArray(p.sections) || !p.sections.includes(sectionId)) return false;
+            if (!p.message?.trim() && !p.imageUrl && !p.title?.trim()) return false;
+
+            const freq = p.displayFrequency || 'ONCE_PER_PAGE';
+            const pageKey = `${p.id}::${sectionId}`;
+
+            if (freq === 'ONCE_PER_SESSION' && shownPopupIdsRef.current.has(p.id)) return false;
+            if (freq === 'ONCE_PER_PAGE' && shownPageKeysRef.current.has(pageKey)) return false;
+            if (popupQueueRef.current.some((item) => item.popup.id === p.id)) return false;
+
+            return true;
+        });
+
+        if (matching.length === 0) return false;
+
+        const additions = matching.map((popup) => {
+            shownPageKeysRef.current.add(`${popup.id}::${sectionId}`);
+            shownPopupIdsRef.current.add(popup.id);
+            return { popup, sectionId };
+        });
+
+        const nextQueue = [...popupQueueRef.current, ...additions];
+        popupQueueRef.current = nextQueue;
+        setPopupQueue(nextQueue);
+        if (opts?.onComplete) {
+            pendingAfterPopupActionRef.current = opts.onComplete;
         }
-    }, [config, loading, error, isAdminMode]);
+        return true;
+    }, [isAdminMode, config, effectivePopups]);
+
+    const handleCloseActivePopup = useCallback(() => {
+        const nextQueue = popupQueueRef.current.slice(1);
+        popupQueueRef.current = nextQueue;
+        setPopupQueue(nextQueue);
+
+        if (nextQueue.length === 0 && pendingAfterPopupActionRef.current) {
+            const pendingFn = pendingAfterPopupActionRef.current;
+            pendingAfterPopupActionRef.current = null;
+            setSubmitting(true);
+            pendingFn();
+        }
+    }, []);
+
+    // Trigger popups on Multi-Step / Entrance / Success transitions
+    const currentObservedSection: RegistrationFormSectionId | null = useMemo(() => {
+        if (loading || error || !config || isClosed || waitlistSuccess || isAdminMode) return null;
+        if (success) return 'success';
+        if (isMultiStepTheme) {
+            if (!battleStarted && !config.hideLandingPage && !isClassicNeon) {
+                return 'landing';
+            }
+            return activeStepList[currentStep]?.id || null;
+        }
+        return 'details';
+    }, [loading, error, config, isClosed, waitlistSuccess, isAdminMode, success, isMultiStepTheme, battleStarted, isClassicNeon, activeStepList, currentStep]);
 
     useEffect(() => {
-        let timer: any;
-        if (showWelcomePopup && welcomeTimer > 0) {
-            timer = setTimeout(() => {
-                setWelcomeTimer(prev => prev - 1);
-            }, 1000);
-        } else if (showWelcomePopup && welcomeTimer === 0) {
-            setShowWelcomePopup(false);
+        if (!currentObservedSection) {
+            lastActiveMultiStepSectionRef.current = null;
+            return;
         }
-        return () => clearTimeout(timer);
-    }, [showWelcomePopup, welcomeTimer]);
+        if (lastActiveMultiStepSectionRef.current === currentObservedSection) return;
+        lastActiveMultiStepSectionRef.current = currentObservedSection;
+
+        if (!isMultiStepTheme && !success) {
+            triggerPopupsForSection('landing');
+        }
+        triggerPopupsForSection(currentObservedSection);
+    }, [currentObservedSection, isMultiStepTheme, success, triggerPopupsForSection]);
+
+    // Trigger popups when sections enter viewport in Single-Page (DEFAULT) theme
+    useEffect(() => {
+        if (loading || error || !config || isClosed || waitlistSuccess || success || isAdminMode || isMultiStepTheme) {
+            return;
+        }
+        const formEl = defaultFormRef.current;
+        if (!formEl || typeof IntersectionObserver === 'undefined') return;
+
+        const sectionNodes = formEl.querySelectorAll<HTMLElement>('[data-reg-section]');
+        if (sectionNodes.length === 0) return;
+
+        const visibleSections = new Set<string>();
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    const secId = entry.target.getAttribute('data-reg-section') as RegistrationFormSectionId | null;
+                    if (!secId) return;
+                    if (entry.isIntersecting) {
+                        if (!visibleSections.has(secId)) {
+                            visibleSections.add(secId);
+                            triggerPopupsForSection(secId);
+                        }
+                    } else {
+                        visibleSections.delete(secId);
+                    }
+                });
+            },
+            { threshold: 0.3 }
+        );
+
+        sectionNodes.forEach((el) => observer.observe(el));
+        return () => observer.disconnect();
+    }, [loading, error, config, isClosed, waitlistSuccess, success, isAdminMode, isMultiStepTheme, triggerPopupsForSection]);
 
     useEffect(() => {
         const fetchAuction = async () => {
@@ -1653,8 +1763,15 @@ const PlayerRegistration: React.FC = () => {
 
         setSubmitting(true);
         
-        // Handle Razorpay if enabled
+        // Handle Razorpay if enabled (trigger any 'payment' section popup right before opening gateway)
         if (config?.includePayment && config.paymentMethod === 'RAZORPAY' && finalFee > 0 && !isAdminMode) {
+            const hasPaymentPopup = triggerPopupsForSection('payment', {
+                onComplete: () => initiateRazorpayPayment(),
+            });
+            if (hasPaymentPopup) {
+                setSubmitting(false);
+                return;
+            }
             initiateRazorpayPayment();
             return;
         }
@@ -1807,9 +1924,23 @@ const PlayerRegistration: React.FC = () => {
         setPlayerID('');
     };
 
+    const activePopupEntry = popupQueue[0] || null;
+    const activePopupSectionLabel = activePopupEntry
+        ? REGISTRATION_SECTION_OPTIONS.find((s) => s.id === activePopupEntry.sectionId)?.label
+        : undefined;
+    const activePopupModal = (
+        <RegistrationPopupModal
+            popup={activePopupEntry?.popup || null}
+            theme={config?.theme}
+            sectionLabel={activePopupSectionLabel}
+            onClose={handleCloseActivePopup}
+        />
+    );
+
     if (success) {
         return (
             <div className={`min-h-screen flex items-center justify-center p-4 ${isClassicNeon ? 'bg-[#070B0A]' : isAdvaya ? 'bg-[#0a0a0a]' : 'bg-gray-50'}`}>
+                {activePopupModal}
                 <AnimatePresence>
                     {state.successAdPosterUrl && state.isAdPosterEnabled && showAdLocal && (
                          <motion.div 
@@ -1977,15 +2108,7 @@ const PlayerRegistration: React.FC = () => {
         );
     }
 
-    const steps = [
-        ...(!isAdminMode ? [{ id: 'details', label: isClassicNeon ? 'OVERVIEW' : isAdvaya ? 'Info' : 'Information' }] : []),
-        { id: 'personal', label: isClassicNeon ? 'PROFILE' : isAdvaya ? 'Contact' : 'Details' },
-        { id: 'role', label: isClassicNeon ? 'ROLE' : isAdvaya ? 'Role' : 'Position' },
-        ...(config?.customFields && config.customFields.length > 0 ? [{ id: 'custom', label: isClassicNeon ? 'DETAILS' : isAdvaya ? 'Profile' : 'Skills' }] : []),
-        ...(config?.jerseyDetailsEnabled ? [{ id: 'jersey', label: isClassicNeon ? 'KIT' : 'Jersey' }] : []),
-        ...(config?.includePayment && config.paymentMethod === 'MANUAL' && !isAdminMode ? [{ id: 'payment', label: isClassicNeon ? 'PAYMENT' : isAdvaya ? 'Fee' : 'Payment' }] : []),
-        { id: 'rules', label: isClassicNeon ? 'TERMS' : isAdvaya ? 'Rules' : (isAdminMode ? 'Review & Save' : 'Rules') }
-    ];
+    const steps = activeStepList;
 
     const currentStepId = steps[currentStep]?.id;
 
@@ -2080,6 +2203,7 @@ const PlayerRegistration: React.FC = () => {
         if (!battleStarted && !config?.hideLandingPage && !isClassicNeon && !isAdminMode) {
             return (
                 <div className={`min-h-screen ${isClassicNeon ? 'bg-[#070B0A]' : isNavyGolden ? 'bg-[#000a1a]' : 'bg-[#0a0a0a]'} ${isClassicNeon ? 'text-white' : 'text-amber-50'} font-sans overflow-hidden relative particle-bg`}>
+                    {activePopupModal}
                     {/* Glowing Borders */}
                     <div className={`fixed inset-0 border-[12px] ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/10' : 'border-amber-500/10'} pointer-events-none z-50`} />
                     <div className={`fixed inset-0 border-[1px] ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/20' : 'border-amber-500/20'} pointer-events-none z-50 m-2`} />
@@ -2345,6 +2469,7 @@ const PlayerRegistration: React.FC = () => {
 
         return (
             <div className={`min-h-screen ${isClassicNeon ? 'bg-[#070B0A]' : isNavyGolden ? 'bg-[#000a08]' : 'bg-[#0a0a0a]'} ${isClassicNeon || isNavyGolden ? 'text-white' : 'text-amber-50'} font-sans py-6 md:py-12 px-4 relative overflow-x-hidden`}>
+                {activePopupModal}
                 {/* Background Effects */}
                 <div className={`fixed inset-0 bg-[radial-gradient(circle_at_top_right,${isClassicNeon || isNavyGolden ? 'rgba(166,255,0,0.1)' : 'rgba(251,191,36,0.05)'}_0%,transparent_50%)] pointer-events-none`} />
                 <div className={`fixed inset-0 bg-[radial-gradient(circle_at_bottom_left,${isClassicNeon || isNavyGolden ? 'rgba(166,255,0,0.1)' : 'rgba(251,191,36,0.05)'}_0%,transparent_50%)] pointer-events-none`} />
@@ -3294,6 +3419,7 @@ const PlayerRegistration: React.FC = () => {
 
     return (
         <div className={`min-h-screen font-sans py-10 px-4 transition-colors duration-1000 ${isAdvaya || isClassicNeon ? 'bg-[#0a0a0a] text-amber-50' : 'bg-gray-50 text-gray-900'}`}>
+            {activePopupModal}
             {/* Back Button */}
             <div className="max-w-2xl mx-auto mb-6 flex items-center justify-between relative z-[110]">
                 <button 
@@ -3472,7 +3598,7 @@ const PlayerRegistration: React.FC = () => {
                     )}
                 </div>
                 
-                <form onSubmit={handleSubmit} className="p-10 space-y-8">
+                <form ref={defaultFormRef} onSubmit={handleSubmit} className="p-10 space-y-8">
                     <div className={`space-y-6 ${isNavyGolden ? 'bg-[#001f3f]' : ''}`}>
                         {validatedOrganiserCode && (
                             <div className={`p-5 rounded-3xl border-2 font-black text-xs uppercase tracking-widest text-center flex flex-col md:flex-row items-center justify-center gap-3 ${
@@ -3482,6 +3608,7 @@ const PlayerRegistration: React.FC = () => {
                                 <span>VERIFIED ACCESS CODE : <span className="font-mono text-white bg-black/40 px-3 py-1.5 rounded-xl ml-1">{validatedOrganiserCode.code}</span> {validatedOrganiserCode.waiveFee ? '(FEE WAIVED)' : `(STANDARD FEE ₹${finalFee} APPLIES)`}</span>
                             </div>
                         )}
+                        <div data-reg-section="personal" className="space-y-6">
                         {/* DEFAULT FIELDS */}
                         {(!config?.basicFields || config.basicFields.name?.show !== false) && (
                                 <motion.div
@@ -3541,6 +3668,9 @@ const PlayerRegistration: React.FC = () => {
                             </motion.div>
                         )}
 
+                        </div>
+
+                        <div data-reg-section="role">
                         {(!config?.basicFields || config.basicFields.role?.show !== false) && (
                             <motion.div
                                 initial={isAdvaya ? { y: 20, opacity: 0 } : {}}
@@ -3565,10 +3695,11 @@ const PlayerRegistration: React.FC = () => {
                                 </div>
                             </motion.div>
                         )}
+                        </div>
 
                         {/* CUSTOM FIELDS DYNAMIC RENDERING */}
                         {(config?.customFields || []).length > 0 && (
-                            <div className={`pt-4 border-t space-y-6 ${isClassicNeon ? 'border-[#A6FF00]/20' : isNavyGolden ? 'border-[#ffd700]/20' : isAdvaya ? 'border-amber-900/30' : 'border-gray-100'}`}>
+                            <div data-reg-section="custom" className={`pt-4 border-t space-y-6 ${isClassicNeon ? 'border-[#A6FF00]/20' : isNavyGolden ? 'border-[#ffd700]/20' : isAdvaya ? 'border-amber-900/30' : 'border-gray-100'}`}>
                                 <h3 className={`text-[11px] font-black uppercase tracking-[0.25em] flex items-center gap-2 ${isClassicNeon ? 'text-[#A6FF00]' : isNavyGolden ? 'text-[#ffd700]' : isAdvaya ? 'text-amber-500' : 'text-indigo-500'}`}>
                                     {isClassicNeon ? <Zap className="w-4 h-4"/> : isNavyGolden ? <Trophy className="w-4 h-4"/> : isAdvaya ? <Zap className="w-4 h-4"/> : <AlignLeft className="w-4 h-4"/>} {isAdvaya || isClassicNeon ? 'ADDITIONAL ATTRIBUTES' : 'ADDITIONAL DETAILS'}
                                 </h3>
@@ -3600,7 +3731,7 @@ const PlayerRegistration: React.FC = () => {
 
                         {/* JERSEY DETAILS */}
                         {config?.jerseyDetailsEnabled && (
-                            <div className={`pt-4 border-t space-y-6 ${isClassicNeon ? 'border-[#A6FF00]/20' : isNavyGolden ? 'border-[#ffd700]/20' : isAdvaya ? 'border-amber-900/30' : 'border-gray-100'}`}>
+                            <div data-reg-section="jersey" className={`pt-4 border-t space-y-6 ${isClassicNeon ? 'border-[#A6FF00]/20' : isNavyGolden ? 'border-[#ffd700]/20' : isAdvaya ? 'border-amber-900/30' : 'border-gray-100'}`}>
                                 <h3 className={`text-[11px] font-black uppercase tracking-[0.25em] flex items-center gap-2 ${isClassicNeon ? 'text-[#A6FF00]' : isNavyGolden ? 'text-[#ffd700]' : isAdvaya ? 'text-amber-500' : 'text-indigo-500'}`}>
                                     <Shield className="w-4 h-4"/> JERSEY SPECIFICATIONS
                                 </h3>
@@ -3701,6 +3832,7 @@ const PlayerRegistration: React.FC = () => {
                             
                             {config?.includePayment && config.paymentMethod === 'MANUAL' && (
                                 <motion.div
+                                    data-reg-section="payment"
                                     initial={(isAdvaya || isNavyGolden) ? { opacity: 0, scale: 0.9 } : {}}
                                     animate={(isAdvaya || isNavyGolden) ? { opacity: 1, scale: 1 } : {}}
                                     transition={{ delay: 0.6 }}
@@ -3792,7 +3924,7 @@ const PlayerRegistration: React.FC = () => {
                     </div>
 
                     {/* RULES & TERMS SECTION */}
-                    <div className="space-y-6">
+                    <div data-reg-section="rules" className="space-y-6">
                         {(config?.organizerContacts || []).length > 0 && (
                             <motion.div 
                                 initial={isAdvaya ? { opacity: 0 } : {}}

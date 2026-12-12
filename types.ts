@@ -527,6 +527,29 @@ export interface WelcomePopupConfig {
     autoCloseTimer: number; // in seconds
 }
 
+export type RegistrationFormSectionId =
+    | 'landing'
+    | 'details'
+    | 'personal'
+    | 'role'
+    | 'custom'
+    | 'jersey'
+    | 'payment'
+    | 'rules'
+    | 'success';
+
+export interface RegistrationFormPopup {
+    id: string;
+    isEnabled: boolean;
+    title: string;
+    message: string;
+    imageUrl?: string;
+    buttonText?: string;
+    autoCloseTimer: number; // 0 = manual close only, >0 = auto-close seconds
+    sections: RegistrationFormSectionId[];
+    displayFrequency?: 'ONCE_PER_PAGE' | 'EVERY_VISIT' | 'ONCE_PER_SESSION';
+}
+
 export interface OrganizerContact {
     name: string;
     phone: string;
@@ -564,6 +587,7 @@ export interface RegistrationConfig {
     showcaseImages?: ShowcaseImage[];
     customSuccessMessage?: string;
     welcomePopup?: WelcomePopupConfig;
+    formPopups?: RegistrationFormPopup[];
     welcomePosterUrl?: string;
     maxRegistrations?: number;
     hideProgressBar?: boolean;

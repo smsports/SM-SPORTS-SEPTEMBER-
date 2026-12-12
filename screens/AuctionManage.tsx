@@ -33,6 +33,7 @@ import AuctionAwardsModal from '../components/AuctionAwardsModal';
 import { RegistrationExportHub } from '../components/RegistrationExportHub';
 import { SummaryExportHub } from '../components/SummaryExportHub';
 import { downloadStyledRegistrationExcel, downloadMultiSheetStyledExcel, StyledExcelColumn, StyledExcelSheetSpec } from '../utils/styledExcelExport';
+import { RegistrationPopupsEditor } from '../components/RegistrationPopupsEditor';
 
 const DEFAULT_REG_CONFIG: RegistrationConfig = {
     isEnabled: false,
@@ -898,6 +899,17 @@ const AuctionManage: React.FC = () => {
                             return { ...img, imageUrl: uploaded };
                         }
                         return img;
+                    })
+                );
+            }
+            if (safeConfig.formPopups && Array.isArray(safeConfig.formPopups)) {
+                safeConfig.formPopups = await Promise.all(
+                    safeConfig.formPopups.slice(0, 20).map(async (p, idx) => {
+                        if (p.imageUrl && p.imageUrl.startsWith('data:') && p.imageUrl.length > 45000) {
+                            const uploaded = await uploadImageOrFallback(p.imageUrl, id, `reg_popup_${p.id || idx}`, 'REG_BANNER');
+                            return { ...p, imageUrl: uploaded };
+                        }
+                        return p;
                     })
                 );
             }
@@ -4390,66 +4402,11 @@ const AuctionManage: React.FC = () => {
                                         </div>
                                     </div>
 
-                                    <div className="bg-white p-6 rounded-[1.5rem] border border-gray-200 shadow-sm space-y-6">
-                                        <div className="flex items-center justify-between">
-                                            <h3 className="text-[11px] font-black text-amber-500 uppercase tracking-[0.25em] flex items-center gap-2">
-                                                <Megaphone className="w-4 h-4"/> Welcome Popup
-                                            </h3>
-                                            <label className="relative inline-flex items-center cursor-pointer">
-                                                <input 
-                                                    type="checkbox" 
-                                                    className="sr-only peer"
-                                                    checked={regConfig.welcomePopup?.isEnabled || false}
-                                                    onChange={e => setRegConfig({
-                                                        ...regConfig, 
-                                                        welcomePopup: {
-                                                            ...(regConfig.welcomePopup || { message: '', autoCloseTimer: 5, isEnabled: false }),
-                                                            isEnabled: e.target.checked
-                                                        }
-                                                    })}
-                                                />
-                                                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                                            </label>
-                                        </div>
-
-                                        {regConfig.welcomePopup?.isEnabled && (
-                                            <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
-                                                <div>
-                                                    <label className="block text-[10px] font-black text-gray-500 uppercase mb-2">Welcome Message</label>
-                                                    <textarea 
-                                                        className="w-full border-2 border-gray-100 rounded-xl p-4 text-xs font-bold text-gray-600 h-24 focus:border-amber-400 outline-none transition-all bg-gray-50/50"
-                                                        placeholder="Enter welcome message for players..."
-                                                        value={regConfig.welcomePopup?.message || ''}
-                                                        onChange={e => setRegConfig({
-                                                            ...regConfig,
-                                                            welcomePopup: {
-                                                                ...(regConfig.welcomePopup || { isEnabled: true, autoCloseTimer: 5, message: '' }),
-                                                                message: e.target.value
-                                                            }
-                                                        })}
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="block text-[10px] font-black text-gray-500 uppercase mb-2">Auto-Close Timer (Seconds)</label>
-                                                    <input 
-                                                        type="number"
-                                                        min="1"
-                                                        max="60"
-                                                        className="w-full bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3 text-xs font-bold text-gray-700 focus:border-amber-400 outline-none transition-all"
-                                                        value={regConfig.welcomePopup?.autoCloseTimer || 5}
-                                                        onChange={e => setRegConfig({
-                                                            ...regConfig,
-                                                            welcomePopup: {
-                                                                ...(regConfig.welcomePopup || { isEnabled: true, message: '', autoCloseTimer: 5 }),
-                                                                autoCloseTimer: parseInt(e.target.value) || 5
-                                                            }
-                                                        })}
-                                                    />
-                                                    <p className="text-[9px] font-bold text-gray-400 uppercase mt-2 ml-2 tracking-widest">Popup will automatically close after this time.</p>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
+                                    <RegistrationPopupsEditor
+                                        auctionId={id}
+                                        regConfig={regConfig}
+                                        setRegConfig={setRegConfig}
+                                    />
 
                                     <div className="bg-white p-6 rounded-[1.5rem] border border-gray-200 shadow-sm space-y-6">
                                         <h3 className="text-[11px] font-black text-purple-500 uppercase tracking-[0.25em] mb-2 flex items-center gap-2">

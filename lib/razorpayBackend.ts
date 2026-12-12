@@ -43,22 +43,65 @@ export function getFirebaseConfig(): { projectId: string; apiKey: string } {
     );
 }
 
+function tryParseServiceAccountJson(text: string): any | null {
+    let current = (text || '').trim();
+    if (!current) return null;
+
+    // Strip matching outer single quotes if pasted with shell quotes
+    if (current.startsWith("'") && current.endsWith("'") && current.length >= 2) {
+        current = current.slice(1, -1).trim();
+    }
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        if (!current) return null;
+        if (current.startsWith('{') || current.startsWith('"')) {
+            try {
+                const parsed = JSON.parse(current);
+                if (typeof parsed === 'string') {
+                    current = parsed.trim();
+                    continue;
+                }
+                if (parsed && typeof parsed === 'object') {
+                    return parsed;
+                }
+            } catch {
+                // If literal newlines or escaped quotes prevented JSON.parse, try minimal recovery once
+                if (attempt === 0 && current.includes('\\"type\\"')) {
+                    current = current.replace(/\\"/g, '"').replace(/\\\\n/g, '\\n');
+                    continue;
+                }
+                return null;
+            }
+        }
+        break;
+    }
+    return null;
+}
+
 function parseServiceAccountFromEnv(): any | null {
     const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
-    if (rawJson) {
-        try {
-            const decoded = rawJson.startsWith('{')
-                ? rawJson
-                : Buffer.from(rawJson, 'base64').toString('utf8');
-            const parsed = JSON.parse(decoded);
-            if (parsed && typeof parsed.private_key === 'string') {
+    if (rawJson && !['undefined', 'null', 'none', 'false'].includes(rawJson.toLowerCase())) {
+        let parsed = tryParseServiceAccountJson(rawJson);
+
+        if (!parsed && /^[A-Za-z0-9+/=_-]+$/.test(rawJson) && rawJson.length >= 16) {
+            try {
+                const normalizedB64 = rawJson.replace(/-/g, '+').replace(/_/g, '/');
+                const decoded = Buffer.from(normalizedB64, 'base64').toString('utf8').trim();
+                if (decoded.startsWith('{') || decoded.startsWith('"')) {
+                    parsed = tryParseServiceAccountJson(decoded);
+                }
+            } catch {
+                parsed = null;
+            }
+        }
+
+        if (parsed) {
+            if (typeof parsed.private_key === 'string') {
                 parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
             }
-            if (parsed?.client_email && parsed?.private_key) {
+            if (parsed.client_email && parsed.private_key) {
                 return parsed;
             }
-        } catch (err: any) {
-            console.warn('[Firebase Admin] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON:', err?.message);
         }
     }
 
