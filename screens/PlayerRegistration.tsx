@@ -2248,13 +2248,19 @@ const PlayerRegistration: React.FC = () => {
                                 exit={{ opacity: 0, scale: 1.1 }}
                                 className="fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center p-6"
                             >
-                                <div className={`relative z-20 max-w-2xl w-full bg-black border-4 ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/40 shadow-[0_0_50px_rgba(166,255,0,0.2)]' : 'border-amber-500/30 shadow-[0_0_50px_rgba(251,191,36,0.2)]'} rounded-[3rem] overflow-hidden`}>
-                                    <div className="w-full overflow-y-auto max-h-[90vh] custom-scrollbar">
-                                        <img src={config?.bannerUrl || null} className="w-full h-auto block" referrerPolicy="no-referrer" />
+                                <div className={`relative z-20 max-w-3xl w-full bg-black border-4 ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/40 shadow-[0_0_50px_rgba(166,255,0,0.2)]' : 'border-amber-500/30 shadow-[0_0_50px_rgba(251,191,36,0.2)]'} rounded-[3rem] overflow-hidden`}>
+                                    <div className="w-full overflow-y-auto max-h-[90vh] custom-scrollbar flex flex-col items-center">
+                                        <img 
+                                            src={config?.welcomePosterUrl || config?.bannerUrl || null} 
+                                            alt="Tournament Poster"
+                                            className="w-full h-auto block object-contain" 
+                                            referrerPolicy="no-referrer" 
+                                            loading="eager"
+                                        />
                                         
                                         {/* Showcase Gallery after Banner/Poster */}
                                         {config?.showcaseImages && config.showcaseImages.length > 0 && (
-                                            <div className="p-8 space-y-12 bg-black/40">
+                                            <div className="p-8 space-y-12 bg-black/40 w-full">
                                                 <div className="flex flex-col items-center gap-4">
                                                     <h3 className={`text-2xl font-black italic uppercase tracking-tighter text-center ${isClassicNeon || isNavyGolden ? 'text-[#A6FF00] drop-shadow-[0_0_10px_rgba(166,255,0,0.5)]' : 'text-amber-500'}`}>TOURNAMENT HIGHLIGHTS</h3>
                                                     <div className={`w-24 h-1 ${isClassicNeon || isNavyGolden ? 'bg-[#A6FF00]' : 'bg-amber-500'} rounded-full`} />
@@ -2268,8 +2274,13 @@ const PlayerRegistration: React.FC = () => {
                                                             viewport={{ once: true }}
                                                             className={`relative rounded-[2rem] overflow-hidden border-2 ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/30 shadow-[0_0_30px_rgba(166,255,0,0.15)]' : 'border-amber-900/30' } bg-black/60 group`}
                                                         >
-                                                            <div className="aspect-[4/3] w-full overflow-hidden">
-                                                                <img src={showcase.imageUrl} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" referrerPolicy="no-referrer" />
+                                                            <div className="w-full bg-black/80 flex items-center justify-center overflow-hidden min-h-[200px] max-h-[450px]">
+                                                                <img 
+                                                                    src={showcase.imageUrl} 
+                                                                    alt={showcase.caption || "Tournament Highlight"}
+                                                                    className="w-full h-auto max-h-[450px] object-contain transition-transform duration-500 group-hover:scale-105" 
+                                                                    referrerPolicy="no-referrer" 
+                                                                />
                                                             </div>
                                                             {showcase.caption && (
                                                                 <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black via-black/90 to-transparent">
@@ -2484,6 +2495,27 @@ const PlayerRegistration: React.FC = () => {
 
                 <div className={`${isClassicNeon ? 'max-w-7xl' : 'max-w-4xl'} mx-auto relative z-10`}>
                     {renderAdminBanner()}
+
+                    {/* Registration Form Official Banner */}
+                    {config?.bannerUrl && (
+                        <motion.div
+                            initial={{ opacity: 0, y: -15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.6 }}
+                            className="max-w-4xl mx-auto mb-8 px-2 sm:px-0"
+                        >
+                            <div className={`relative rounded-[2rem] sm:rounded-[3rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/10 shadow-[0_0_50px_rgba(255,255,255,0.06)]' : 'border-amber-500/20 shadow-2xl'} bg-black/60 group`}>
+                                <img
+                                    src={config.bannerUrl}
+                                    alt={auction?.title || "Registration Banner"}
+                                    referrerPolicy="no-referrer"
+                                    loading="eager"
+                                    className="w-full h-auto block object-contain mx-auto transition-transform duration-500 group-hover:scale-[1.01]"
+                                />
+                            </div>
+                        </motion.div>
+                    )}
+
                     {/* Header & Progress */}
                     <div className="text-center mb-8 md:mb-12">
                         <motion.div
@@ -2608,14 +2640,20 @@ const PlayerRegistration: React.FC = () => {
                                             )}
                                             {currentStepId === 'details' && (
                                                 <div className="space-y-8">
-                                                    {config?.welcomePosterUrl ? (
+                                                    {(config?.welcomePosterUrl || config?.bannerUrl) ? (
                                                         <motion.div 
                                                             initial={{ opacity: 0, scale: 0.95 }}
                                                             animate={{ opacity: 1, scale: 1 }}
                                                             className="space-y-8 text-center"
                                                         >
-                                                            <div className={`relative rounded-[3rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/10 shadow-[0_0_50px_rgba(255,255,255,0.05)]' : 'border-amber-500/20 shadow-2xl'}`}>
-                                                                <img src={config.welcomePosterUrl} className="w-full h-auto block shadow-2xl" referrerPolicy="no-referrer" />
+                                                            <div className={`relative rounded-[3rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/10 shadow-[0_0_50px_rgba(255,255,255,0.05)]' : 'border-amber-500/20 shadow-2xl'} bg-black/60`}>
+                                                                <img 
+                                                                    src={config.welcomePosterUrl || config.bannerUrl} 
+                                                                    alt="Tournament Poster"
+                                                                    className="w-full h-auto block shadow-2xl object-contain max-h-[85vh] mx-auto" 
+                                                                    referrerPolicy="no-referrer" 
+                                                                    loading="eager"
+                                                                />
                                                             </div>
 
                                                             {/* Showcase Section with Captions */}
@@ -2634,8 +2672,13 @@ const PlayerRegistration: React.FC = () => {
                                                                                 viewport={{ once: true }}
                                                                                 className={`relative rounded-[2.5rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/5' : 'border-amber-900/20'} bg-black/60 group shadow-2xl`}
                                                                             >
-                                                                                <div className="aspect-video w-full overflow-hidden">
-                                                                                    <img src={showcase.imageUrl} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" referrerPolicy="no-referrer" />
+                                                                                <div className="w-full bg-black/80 flex items-center justify-center overflow-hidden min-h-[200px] max-h-[600px]">
+                                                                                    <img 
+                                                                                        src={showcase.imageUrl} 
+                                                                                        alt={showcase.caption || "Tournament Highlight"}
+                                                                                        className="w-full h-auto max-h-[600px] object-contain transition-transform duration-500 group-hover:scale-[1.02]" 
+                                                                                        referrerPolicy="no-referrer" 
+                                                                                    />
                                                                                 </div>
                                                                                 {showcase.caption && (
                                                                                     <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black via-black/80 to-transparent">
@@ -3456,8 +3499,14 @@ const PlayerRegistration: React.FC = () => {
                                 exit={{ scale: 1.1, opacity: 0 }}
                                 className="relative z-20 max-w-2xl w-full bg-black border-4 border-amber-500/30 rounded-[3rem] overflow-hidden shadow-[0_0_50px_rgba(251,191,36,0.2)]"
                             >
-                                <div className="w-full overflow-y-auto max-h-[90vh] custom-scrollbar">
-                                    <img src={config?.bannerUrl || null} referrerPolicy="no-referrer" className="w-full h-auto block" />
+                                <div className="w-full overflow-y-auto max-h-[90vh] custom-scrollbar flex flex-col items-center">
+                                    <img 
+                                        src={config?.welcomePosterUrl || config?.bannerUrl || null} 
+                                        alt="Tournament Poster"
+                                        referrerPolicy="no-referrer" 
+                                        loading="eager"
+                                        className="w-full h-auto block object-contain" 
+                                    />
                                     <div className="p-8 bg-black/95 border-t border-amber-500/20 text-center">
                                         <button 
                                             onClick={() => setShowPoster(false)}
@@ -3558,7 +3607,15 @@ const PlayerRegistration: React.FC = () => {
                                 className="relative z-10"
                             >
                                 {config?.bannerUrl && (
-                                    <img src={config.bannerUrl} referrerPolicy="no-referrer" className={`w-full h-32 object-cover rounded-2xl mb-6 border ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/20' : 'border-amber-500/20'} shadow-2xl`} />
+                                    <div className={`w-full rounded-2xl mb-6 overflow-hidden border ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/20' : 'border-amber-500/20'} shadow-2xl bg-black/40`}>
+                                        <img 
+                                            src={config.bannerUrl} 
+                                            alt="Registration Banner"
+                                            referrerPolicy="no-referrer" 
+                                            loading="eager"
+                                            className="w-full h-auto max-h-[600px] object-contain block mx-auto" 
+                                        />
+                                    </div>
                                 )}
                                 <div className="flex items-center justify-center gap-4 mb-4">
                                     {isClassicNeon || isNavyGolden ? <Zap className="w-8 h-8 text-[#A6FF00]" /> : isAdvaya ? <Sword className="w-8 h-8 text-amber-500" /> : <ShieldCheck className="w-8 h-8 text-amber-500" />}
@@ -3587,6 +3644,17 @@ const PlayerRegistration: React.FC = () => {
                     ) : (
                         <>
                             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2"></div>
+                            {config?.bannerUrl && (
+                                <div className="w-full max-w-4xl mx-auto rounded-2xl mb-6 overflow-hidden border border-white/20 shadow-2xl bg-black/40 relative z-10">
+                                    <img 
+                                        src={config.bannerUrl} 
+                                        alt="Registration Banner"
+                                        referrerPolicy="no-referrer" 
+                                        loading="eager"
+                                        className="w-full h-auto max-h-[600px] object-contain block mx-auto" 
+                                    />
+                                </div>
+                            )}
                             <h1 className="text-3xl font-black uppercase tracking-tighter relative z-10">{auction?.title || "REGISTRATION"}</h1>
                             <p className="text-[10px] font-bold tracking-[0.4em] mt-2 opacity-60 relative z-10 uppercase">Official Form</p>
                             {config?.maxRegistrations > 0 && (

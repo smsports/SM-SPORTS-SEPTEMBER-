@@ -4,6 +4,81 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+    <script>
+      // Gracefully neutralize 'vite-hmr' WebSocket in iframe preview where HMR is disabled
+      (function() {
+        if (typeof window === 'undefined') return;
+        const NativeWebSocket = window.WebSocket;
+        if (!NativeWebSocket) return;
+
+        function SafeWebSocket(url, protocols) {
+          const isViteHmr = (typeof protocols === 'string' && protocols.includes('vite-hmr')) ||
+                            (Array.isArray(protocols) && protocols.includes('vite-hmr')) ||
+                            (typeof url === 'string' && (url.includes('vite-hmr') || url.includes('/@vite/client')));
+
+          if (isViteHmr) {
+            // Benign dummy WebSocket that cleanly satisfies @vite/client without attempting network requests
+            return {
+              binaryType: 'blob',
+              bufferedAmount: 0,
+              extensions: '',
+              protocol: 'vite-hmr',
+              readyState: 3, // CLOSED
+              url: String(url),
+              CONNECTING: 0,
+              OPEN: 1,
+              CLOSING: 2,
+              CLOSED: 3,
+              send: function() {},
+              close: function() {},
+              onopen: null,
+              onclose: null,
+              onerror: null,
+              onmessage: null,
+              addEventListener: function() {},
+              removeEventListener: function() {},
+              dispatchEvent: function() { return true; }
+            };
+          }
+          return new NativeWebSocket(url, protocols);
+        }
+
+        SafeWebSocket.prototype = NativeWebSocket.prototype;
+        SafeWebSocket.CONNECTING = NativeWebSocket.CONNECTING;
+        SafeWebSocket.OPEN = NativeWebSocket.OPEN;
+        SafeWebSocket.CLOSING = NativeWebSocket.CLOSING;
+        SafeWebSocket.CLOSED = NativeWebSocket.CLOSED;
+        window.WebSocket = SafeWebSocket;
+
+        // Suppress any stray WebSocket closed errors from reaching console/error monitors
+        const origConsoleError = console.error;
+        console.error = function(...args) {
+          if (args && args.length > 0) {
+            const first = String(args[0] || '');
+            const msg = args[0]?.message ? String(args[0].message) : '';
+            if (first.includes('WebSocket closed without opened') || msg.includes('WebSocket closed without opened')) {
+              return;
+            }
+          }
+          origConsoleError.apply(console, args);
+        };
+
+        window.addEventListener('error', function(e) {
+          if (e && e.message && e.message.includes('WebSocket closed without opened')) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
+
+        window.addEventListener('unhandledrejection', function(e) {
+          const reason = String(e?.reason?.message || e?.reason || '');
+          if (reason.includes('WebSocket closed without opened')) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
+      })();
+    </script>
     <title>SM SPORTS</title>
     <meta name="description" content="A web-based cricket auction platform where users can organize, manage, and participate in real-time cricket player auctions." />
     <meta property="og:title" content="SM SPORTS" />

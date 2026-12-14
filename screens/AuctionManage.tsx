@@ -3721,16 +3721,17 @@ const AuctionManage: React.FC = () => {
                                                         </button>
                                                     )}
                                                 </div>
-                                                <div onClick={() => welcomePosterInputRef.current?.click()} className="w-full h-32 bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition-all overflow-hidden relative group">
+                                                <div onClick={() => welcomePosterInputRef.current?.click()} className="w-full min-h-[160px] h-48 bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition-all overflow-hidden relative group p-2">
                                                     {regConfig.welcomePosterUrl ? (
                                                         <img src={regConfig.welcomePosterUrl} className="h-full w-full object-contain" referrerPolicy="no-referrer" />
                                                     ) : (
-                                                        <div className="text-center">
-                                                            <ImageIcon className="w-6 h-6 mx-auto mb-2 text-gray-300" />
-                                                            <p className="text-[9px] font-black text-gray-400 uppercase">Upload Poster</p>
+                                                        <div className="text-center p-2">
+                                                            <ImageIcon className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                                                            <p className="text-[10px] font-black text-gray-400 uppercase">Upload Full Welcome Poster</p>
+                                                            <p className="text-[8px] text-gray-400 font-medium mt-1">Displays full uncropped photo in tournament info</p>
                                                         </div>
                                                     )}
-                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-bold">CHANGE</div>
+                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-bold">CHANGE POSTER</div>
                                                     <input ref={welcomePosterInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => handleFileUpload(e, 'REG_WELCOME_POSTER')} />
                                                 </div>
                                             </div>
@@ -4475,7 +4476,7 @@ const AuctionManage: React.FC = () => {
                                             </div>
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                             <div>
                                                 <label className="block text-[10px] font-black text-gray-500 uppercase mb-2">Auction Logo</label>
                                                 <div onClick={() => regLogoInputRef.current?.click()} className="w-full aspect-square bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-purple-50 transition-all overflow-hidden relative group">
@@ -4490,17 +4491,26 @@ const AuctionManage: React.FC = () => {
                                                     <input ref={regLogoInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => handleFileUpload(e, 'REG_LOGO')} />
                                                 </div>
                                             </div>
-                                            <div>
-                                                <label className="block text-[10px] font-black text-gray-500 uppercase mb-2">Form Banner</label>
-                                                <div onClick={() => regBannerInputRef.current?.click()} className="w-full aspect-square bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-purple-50 transition-all overflow-hidden relative group">
+                                            <div className="sm:col-span-2">
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <label className="block text-[10px] font-black text-gray-500 uppercase">Form Banner (Full Original Photo)</label>
+                                                    {regConfig.bannerUrl && (
+                                                        <button onClick={() => setRegConfig({...regConfig, bannerUrl: ''})} className="text-red-500 hover:text-red-600 text-[10px] font-bold flex items-center gap-1">
+                                                            <Trash2 className="w-3 h-3"/> Remove
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                <div onClick={() => regBannerInputRef.current?.click()} className="w-full min-h-[140px] aspect-[16/7] md:aspect-[21/9] bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-purple-50 transition-all overflow-hidden relative group p-2">
                                                     {regConfig.bannerUrl ? (
-                                                        <img src={regConfig.bannerUrl} className="h-full w-full object-contain p-2" referrerPolicy="no-referrer" />
+                                                        <img src={regConfig.bannerUrl} className="h-full w-full object-contain" referrerPolicy="no-referrer" />
                                                     ) : (
-                                                        <div className="text-center">
-                                                            <ImageIcon className="w-6 h-6 mx-auto mb-1 text-gray-300" />
-                                                            <p className="text-[8px] font-black text-gray-400 uppercase">Banner</p>
+                                                        <div className="text-center p-4">
+                                                            <ImageIcon className="w-8 h-8 mx-auto mb-1 text-gray-300" />
+                                                            <p className="text-[9px] font-black text-gray-400 uppercase">Upload Full Form Banner</p>
+                                                            <p className="text-[8px] text-gray-400 font-medium mt-1">Displays uncropped at the top of the registration form</p>
                                                         </div>
                                                     )}
+                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-bold">CHANGE BANNER</div>
                                                     <input ref={regBannerInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => handleFileUpload(e, 'REG_BANNER')} />
                                                 </div>
                                             </div>
