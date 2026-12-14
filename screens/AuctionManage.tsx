@@ -34,6 +34,7 @@ import { RegistrationExportHub } from '../components/RegistrationExportHub';
 import { SummaryExportHub } from '../components/SummaryExportHub';
 import { downloadStyledRegistrationExcel, downloadMultiSheetStyledExcel, StyledExcelColumn, StyledExcelSheetSpec } from '../utils/styledExcelExport';
 import { RegistrationPopupsEditor } from '../components/RegistrationPopupsEditor';
+import { MediaImage } from '../components/MediaImage';
 
 const DEFAULT_REG_CONFIG: RegistrationConfig = {
     isEnabled: false,
@@ -3723,7 +3724,7 @@ const AuctionManage: React.FC = () => {
                                                 </div>
                                                 <div onClick={() => welcomePosterInputRef.current?.click()} className="w-full min-h-[160px] h-48 bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition-all overflow-hidden relative group p-2">
                                                     {regConfig.welcomePosterUrl ? (
-                                                        <img src={regConfig.welcomePosterUrl} className="h-full w-full object-contain" referrerPolicy="no-referrer" />
+                                                        <MediaImage src={regConfig.welcomePosterUrl} className="h-full w-full object-contain" />
                                                     ) : (
                                                         <div className="text-center p-2">
                                                             <ImageIcon className="w-8 h-8 mx-auto mb-2 text-gray-300" />
@@ -4416,7 +4417,7 @@ const AuctionManage: React.FC = () => {
                                         <div className="space-y-4">
                                             <div className="flex items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl p-8 hover:border-amber-400 transition-all cursor-pointer relative group overflow-hidden" onClick={() => document.getElementById('regPosterInput')?.click()}>
                                                 {regConfig.welcomePosterUrl ? (
-                                                    <img src={regConfig.welcomePosterUrl} className="max-h-48 rounded-xl object-contain" />
+                                                    <MediaImage src={regConfig.welcomePosterUrl} className="max-h-48 rounded-xl object-contain" />
                                                 ) : (
                                                     <div className="text-center">
                                                         <ImageIcon className="w-8 h-8 text-gray-300 mx-auto mb-2" />
@@ -4481,7 +4482,7 @@ const AuctionManage: React.FC = () => {
                                                 <label className="block text-[10px] font-black text-gray-500 uppercase mb-2">Auction Logo</label>
                                                 <div onClick={() => regLogoInputRef.current?.click()} className="w-full aspect-square bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-purple-50 transition-all overflow-hidden relative group">
                                                     {regConfig.logoUrl ? (
-                                                        <img src={regConfig.logoUrl} className="h-full w-full object-contain p-2" referrerPolicy="no-referrer" />
+                                                        <MediaImage src={regConfig.logoUrl} className="h-full w-full object-contain p-2" />
                                                     ) : (
                                                         <div className="text-center">
                                                             <ImageIcon className="w-6 h-6 mx-auto mb-1 text-gray-300" />
@@ -4502,12 +4503,12 @@ const AuctionManage: React.FC = () => {
                                                 </div>
                                                 <div onClick={() => regBannerInputRef.current?.click()} className="w-full min-h-[140px] aspect-[16/7] md:aspect-[21/9] bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-purple-50 transition-all overflow-hidden relative group p-2">
                                                     {regConfig.bannerUrl ? (
-                                                        <img src={regConfig.bannerUrl} className="h-full w-full object-contain" referrerPolicy="no-referrer" />
+                                                        <MediaImage src={regConfig.bannerUrl} className="h-full w-full object-contain" />
                                                     ) : (
                                                         <div className="text-center p-4">
                                                             <ImageIcon className="w-8 h-8 mx-auto mb-1 text-gray-300" />
                                                             <p className="text-[9px] font-black text-gray-400 uppercase">Upload Full Form Banner</p>
-                                                            <p className="text-[8px] text-gray-400 font-medium mt-1">Displays uncropped at the top of the registration form</p>
+                                                            <p className="text-[8px] text-gray-400 font-medium mt-1">Displays uncropped in the registration overview</p>
                                                         </div>
                                                     )}
                                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-bold">CHANGE BANNER</div>
@@ -4542,7 +4543,7 @@ const AuctionManage: React.FC = () => {
                                                 <div key={`showcase-img-${idx}`} className="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex gap-4 items-start relative group">
                                                     <div className="w-24 h-24 flex-shrink-0 bg-white border-2 border-dashed border-gray-200 rounded-xl overflow-hidden relative hover:bg-blue-50 transition-all cursor-pointer">
                                                         {img.imageUrl ? (
-                                                            <img src={img.imageUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                                            <MediaImage src={img.imageUrl} className="w-full h-full object-cover" />
                                                         ) : (
                                                             <div className="absolute inset-0 flex flex-col items-center justify-center">
                                                                 <Upload className="w-4 h-4 text-gray-300 mb-1" />

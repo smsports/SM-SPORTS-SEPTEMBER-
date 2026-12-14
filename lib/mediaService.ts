@@ -7,22 +7,28 @@ import { getFirebaseConfig, parseFirestoreFields } from './razorpayBackend';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Ensure persistent uploads directory exists in both development and production paths
+// Ensure writable uploads directories exist across local Node and Vercel (/tmp)
 export function getUploadsDirectories(): string[] {
     const rootDir = path.resolve(__dirname, '..');
-    const dirs = [
-        path.resolve(rootDir, 'public', 'uploads'),
-        path.resolve(rootDir, 'dist', 'uploads'),
-        path.resolve(rootDir, 'uploads'),
-    ];
-    for (const d of dirs) {
+    const candidates = process.env.VERCEL
+        ? ['/tmp/uploads']
+        : [
+              path.resolve(rootDir, 'public', 'uploads'),
+              path.resolve(rootDir, 'dist', 'uploads'),
+              path.resolve(rootDir, 'uploads'),
+              '/tmp/uploads',
+          ];
+
+    const writable: string[] = [];
+    for (const d of candidates) {
         try {
             if (!fs.existsSync(d)) {
                 fs.mkdirSync(d, { recursive: true });
             }
+            writable.push(d);
         } catch (_) {}
     }
-    return dirs;
+    return writable;
 }
 
 const MIME_EXT_MAP: Record<string, string> = {
@@ -47,9 +53,28 @@ const EXT_MIME_MAP: Record<string, string> = {
     '.avif': 'image/avif',
 };
 
+async function getAnonymousIdToken(apiKey: string): Promise<string | null> {
+    if (!apiKey) return null;
+    try {
+        const resp = await fetch(
+            `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ returnSecureToken: true }),
+            }
+        );
+        if (resp.ok) {
+            const data = await resp.json();
+            return data?.idToken || null;
+        }
+    } catch (_) {}
+    return null;
+}
+
 /**
- * Persists an asset into Firestore collection `mediaAssets` via REST API so that even if
- * the server restarts or runs in an ephemeral container, the 100% original binary is safely retained.
+ * Persists an asset into Firestore collection `mediaAssets` via authenticated REST API
+ * so that 100% original binaries survive container restarts and work across Vercel + Node.
  */
 async function backupAssetToFirestore(
     assetId: string,
@@ -61,8 +86,14 @@ async function backupAssetToFirestore(
         const fbConfig = getFirebaseConfig();
         if (!fbConfig?.projectId || !fbConfig?.apiKey) return;
 
+        const idToken = await getAnonymousIdToken(fbConfig.apiKey);
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (idToken) {
+            headers['Authorization'] = `Bearer ${idToken}`;
+        }
+
         const base64Data = buffer.toString('base64');
-        const chunkSize = 600000; // ~600 KB per chunk (well within Firestore 1MB doc limit)
+        const chunkSize = 550000;
         const totalChunks = Math.ceil(base64Data.length / chunkSize);
 
         const baseUrl = `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/mediaAssets/${assetId}?key=${fbConfig.apiKey}`;
@@ -74,18 +105,17 @@ async function backupAssetToFirestore(
                     filename: { stringValue: filename },
                     mimeType: { stringValue: mimeType },
                     size: { integerValue: String(buffer.length) },
-                    totalChunks: { integerValue: "1" },
+                    totalChunks: { integerValue: '1' },
                     dataUrl: { stringValue: `data:${mimeType};base64,${base64Data}` },
                     createdAt: { integerValue: String(Date.now()) },
-                }
+                },
             };
             await fetch(baseUrl, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify(body),
             });
         } else {
-            // Write parent metadata doc
             const metaBody = {
                 fields: {
                     assetId: { stringValue: assetId },
@@ -94,26 +124,25 @@ async function backupAssetToFirestore(
                     size: { integerValue: String(buffer.length) },
                     totalChunks: { integerValue: String(totalChunks) },
                     createdAt: { integerValue: String(Date.now()) },
-                }
+                },
             };
             await fetch(baseUrl, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify(metaBody),
             });
 
-            // Write chunks into subcollection
             for (let i = 0; i < totalChunks; i++) {
                 const chunkStr = base64Data.slice(i * chunkSize, (i + 1) * chunkSize);
                 const chunkUrl = `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/mediaAssets/${assetId}/chunks/chunk_${i}?key=${fbConfig.apiKey}`;
                 await fetch(chunkUrl, {
                     method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     body: JSON.stringify({
                         fields: {
                             index: { integerValue: String(i) },
-                            data: { stringValue: chunkStr }
-                        }
+                            data: { stringValue: chunkStr },
+                        },
                     }),
                 });
             }
@@ -124,7 +153,7 @@ async function backupAssetToFirestore(
 }
 
 /**
- * Attempts to retrieve an asset from Firestore `mediaAssets` if it was not found on local disk.
+ * Retrieves an original asset from Firestore `mediaAssets` if not found on local disk.
  */
 async function fetchAssetFromFirestore(assetId: string): Promise<{ buffer: Buffer; mimeType: string } | null> {
     try {
@@ -149,16 +178,18 @@ async function fetchAssetFromFirestore(assetId: string): Promise<{ buffer: Buffe
 
         const totalChunks = Number(data.totalChunks) || 1;
         if (totalChunks > 1) {
-            let fullB64 = '';
-            for (let i = 0; i < totalChunks; i++) {
-                const chunkUrl = `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/mediaAssets/${assetId}/chunks/chunk_${i}?key=${fbConfig.apiKey}`;
-                const cResp = await fetch(chunkUrl);
-                if (cResp.ok) {
+            const chunkPromises = Array.from({ length: totalChunks }, (_, i) =>
+                fetch(
+                    `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/mediaAssets/${assetId}/chunks/chunk_${i}?key=${fbConfig.apiKey}`
+                ).then(async (cResp) => {
+                    if (!cResp.ok) return '';
                     const cJson = await cResp.json();
                     const cData = parseFirestoreFields(cJson.fields || {});
-                    fullB64 += (cData.data || '');
-                }
-            }
+                    return String(cData.data || '');
+                })
+            );
+            const parts = await Promise.all(chunkPromises);
+            const fullB64 = parts.join('');
             if (fullB64.length > 0) {
                 return { buffer: Buffer.from(fullB64, 'base64'), mimeType };
             }
@@ -171,12 +202,12 @@ async function fetchAssetFromFirestore(assetId: string): Promise<{ buffer: Buffe
 
 /**
  * Endpoint: POST /api/upload-media
- * Accepts original uncompressed image binary up to 25MB via JSON { fileData, fileName, mimeType, auctionId, category }.
+ * Accepts original uncompressed image binary via JSON { assetId?, fileData, fileName, mimeType, auctionId, category }.
  * Preserves 100% of original bytes, exact resolution, and MIME type.
  */
 export async function handleUploadMedia(req: Request, res: Response) {
     try {
-        const { fileData, fileName, mimeType: userMimeType, auctionId, category } = req.body || {};
+        const { assetId: requestedAssetId, fileData, fileName, mimeType: userMimeType, category } = req.body || {};
 
         if (!fileData || typeof fileData !== 'string') {
             return res.status(400).json({ success: false, error: 'Missing fileData payload' });
@@ -203,7 +234,6 @@ export async function handleUploadMedia(req: Request, res: Response) {
             return res.status(400).json({ success: false, error: 'Empty file buffer' });
         }
 
-        // Determine extension
         let ext = MIME_EXT_MAP[detectedMime] || '.jpg';
         if (fileName && typeof fileName === 'string') {
             const rawExt = path.extname(fileName).toLowerCase();
@@ -214,10 +244,12 @@ export async function handleUploadMedia(req: Request, res: Response) {
         }
 
         const sanitizedCategory = (category || 'banner').replace(/[^a-zA-Z0-9_-]/g, '_');
-        const assetId = `${sanitizedCategory}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const assetId =
+            typeof requestedAssetId === 'string' && /^[a-zA-Z0-9_-]+$/.test(requestedAssetId)
+                ? requestedAssetId
+                : `${sanitizedCategory}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const filename = `${assetId}${ext}`;
 
-        // Save to disk across all uploads directories
         const dirs = getUploadsDirectories();
         for (const dir of dirs) {
             try {
@@ -227,8 +259,10 @@ export async function handleUploadMedia(req: Request, res: Response) {
             }
         }
 
-        // Asynchronously backup to Firestore in background without delaying HTTP response
-        backupAssetToFirestore(assetId, filename, detectedMime, buffer).catch(() => {});
+        // Only write backup from server if client didn't already supply an explicit assetId
+        if (!requestedAssetId) {
+            await backupAssetToFirestore(assetId, filename, detectedMime, buffer).catch(() => {});
+        }
 
         const permanentUrl = `/api/media/${filename}`;
 
@@ -248,38 +282,35 @@ export async function handleUploadMedia(req: Request, res: Response) {
 /**
  * Endpoint: GET /api/media/:filename
  * Serves the original uncompressed image with exact MIME type and 1-year immutable caching.
- * Falls back to Firestore if not found on current server disk.
+ * Falls back to Firestore mediaAssets if not found on current server disk.
  */
 export async function handleGetMedia(req: Request, res: Response) {
     try {
-        const paramFilename = req.params.filename;
-        const rawFilename = Array.isArray(paramFilename) ? paramFilename[0] : (paramFilename || '');
+        const paramFilename = req.params?.filename ?? (req.query as any)?.filename;
+        const rawFilename = Array.isArray(paramFilename) ? paramFilename[0] : String(paramFilename || '');
         if (!rawFilename) {
             return res.status(400).send('Filename required');
         }
 
-        // Basic path-traversal sanitization
         const filename = path.basename(rawFilename);
         const ext = path.extname(filename).toLowerCase();
         const mimeType = EXT_MIME_MAP[ext] || 'image/jpeg';
 
-        // Check local disk directories
         const dirs = getUploadsDirectories();
         for (const dir of dirs) {
             const candidatePath = path.join(dir, filename);
             if (fs.existsSync(candidatePath)) {
+                const fileBuffer = fs.readFileSync(candidatePath);
                 res.setHeader('Content-Type', mimeType);
                 res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
                 res.setHeader('Accept-Ranges', 'bytes');
-                return res.sendFile(candidatePath);
+                return res.status(200).send(fileBuffer);
             }
         }
 
-        // If not found on local disk, attempt retrieval from Firestore mediaAssets backup
         const assetId = path.parse(filename).name;
         const backup = await fetchAssetFromFirestore(assetId);
         if (backup && backup.buffer.length > 0) {
-            // Cache back to local disk for future instant hits
             for (const dir of dirs) {
                 try {
                     fs.writeFileSync(path.join(dir, filename), backup.buffer);

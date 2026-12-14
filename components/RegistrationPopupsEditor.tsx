@@ -17,6 +17,7 @@ import {
 } from '../types';
 import { uploadImageOrFallback } from '../utils';
 import { RegistrationPopupModal } from './RegistrationPopupModal';
+import { MediaImage } from './MediaImage';
 
 export const REGISTRATION_SECTION_OPTIONS: Array<{
     id: RegistrationFormSectionId;
@@ -309,10 +310,9 @@ export const RegistrationPopupsEditor: React.FC<RegistrationPopupsEditorProps> =
                                             {uploadingPopupId === popup.id ? (
                                                 <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
                                             ) : popup.imageUrl ? (
-                                                <img
+                                                <MediaImage
                                                     src={popup.imageUrl}
                                                     alt={popup.title || 'Popup attachment'}
-                                                    referrerPolicy="no-referrer"
                                                     className="w-full h-full object-contain p-1"
                                                 />
                                             ) : (

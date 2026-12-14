@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Megaphone, Clock } from 'lucide-react';
 import { RegistrationFormPopup } from '../types';
+import { MediaImage } from './MediaImage';
 
 interface RegistrationPopupModalProps {
     popup: RegistrationFormPopup | null;
@@ -142,13 +143,9 @@ export const RegistrationPopupModal: React.FC<RegistrationPopupModalProps> = ({
                         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
                             {popup.imageUrl && (
                                 <div className={`rounded-2xl overflow-hidden border ${dividerClass} bg-black/20 shadow-xl`}>
-                                    <img
+                                    <MediaImage
                                         src={popup.imageUrl}
                                         alt={popup.title || 'Registration notice'}
-                                        referrerPolicy="no-referrer"
-                                        loading="eager"
-                                        decoding="async"
-                                        style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         className="w-full h-auto max-h-[65vh] object-contain mx-auto block"
                                     />
                                 </div>

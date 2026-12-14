@@ -220,7 +220,136 @@ export const fastCompressImageToBlob = async (
 };
 
 /**
- * Uploads an image payload directly to the app's dedicated /api/upload-media service.
+ * Uploads the 100% original uncompressed file/blob directly from browser to Firestore `mediaAssets/{assetId}`.
+ * Splits files > 550KB into sequential chunks so images up to 20MB+ are saved at full original resolution
+ * and MIME type (PNG, JPEG, WebP) across both Vercel and local Express deployments.
+ */
+export const uploadMediaToFirestore = async (
+    fileOrBlob: File | Blob | string,
+    category: string = 'media',
+    auctionId: string = 'general',
+    extHint?: string,
+    mimeHint?: string
+): Promise<string | null> => {
+    try {
+        await ensureAuthForStorage();
+
+        let dataUrl = '';
+        let detectedMime = mimeHint || 'image/jpeg';
+        let detectedExt = extHint || 'jpg';
+
+        if (typeof fileOrBlob === 'string') {
+            if (
+                fileOrBlob.startsWith('/api/media/') ||
+                fileOrBlob.startsWith('/uploads/') ||
+                fileOrBlob.startsWith('http://') ||
+                fileOrBlob.startsWith('https://') ||
+                fileOrBlob.startsWith('media-asset://')
+            ) {
+                return fileOrBlob;
+            }
+            if (fileOrBlob.startsWith('blob:')) {
+                const r = await fetch(fileOrBlob);
+                const b = await r.blob();
+                detectedMime = b.type || detectedMime;
+                dataUrl = await fileToDataUrl(b);
+            } else if (fileOrBlob.startsWith('data:')) {
+                dataUrl = fileOrBlob;
+                const m = fileOrBlob.substring(0, 60).match(/^data:([^;]+);/);
+                if (m && m[1]) detectedMime = m[1].toLowerCase();
+            } else {
+                return fileOrBlob;
+            }
+        } else {
+            detectedMime = (fileOrBlob as any).type?.toLowerCase() || detectedMime;
+            dataUrl = await fileToDataUrl(fileOrBlob);
+        }
+
+        if (!dataUrl || !dataUrl.includes(',')) return null;
+
+        if (detectedMime.includes('png')) detectedExt = 'png';
+        else if (detectedMime.includes('webp')) detectedExt = 'webp';
+        else if (detectedMime.includes('gif')) detectedExt = 'gif';
+        else if (detectedMime.includes('svg')) detectedExt = 'svg';
+        else if (detectedMime.includes('avif')) detectedExt = 'avif';
+        else if (detectedMime.includes('jpeg') || detectedMime.includes('jpg')) detectedExt = 'jpg';
+
+        const sanitizedCategory = (category || 'media').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const assetId = `${sanitizedCategory}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const filename = `${assetId}.${detectedExt}`;
+
+        const commaIdx = dataUrl.indexOf(',');
+        const rawBase64 = dataUrl.slice(commaIdx + 1);
+        const chunkSize = 550000; // Safe below Firestore 1 MiB doc limit
+        const totalChunks = Math.max(1, Math.ceil(rawBase64.length / chunkSize));
+
+        const docRef = db.collection('mediaAssets').doc(assetId);
+
+        if (totalChunks === 1) {
+            await docRef.set({
+                assetId,
+                auctionId,
+                category: sanitizedCategory,
+                filename,
+                mimeType: detectedMime,
+                size: Math.floor(rawBase64.length * 0.75),
+                totalChunks: 1,
+                dataUrl,
+                createdAt: Date.now()
+            });
+        } else {
+            await docRef.set({
+                assetId,
+                auctionId,
+                category: sanitizedCategory,
+                filename,
+                mimeType: detectedMime,
+                size: Math.floor(rawBase64.length * 0.75),
+                totalChunks,
+                createdAt: Date.now()
+            });
+
+            // Upload chunks in parallel batches of 4 for fast 10MB+ saves
+            for (let start = 0; start < totalChunks; start += 4) {
+                const batchPromises: Promise<void>[] = [];
+                for (let i = start; i < Math.min(totalChunks, start + 4); i++) {
+                    const chunkStr = rawBase64.slice(i * chunkSize, (i + 1) * chunkSize);
+                    batchPromises.push(
+                        docRef.collection('chunks').doc(`chunk_${i}`).set({
+                            index: i,
+                            data: chunkStr
+                        })
+                    );
+                }
+                await Promise.all(batchPromises);
+            }
+        }
+
+        // Best-effort warm local server cache only when payload fits comfortably under 3MB
+        if (rawBase64.length <= 3_000_000) {
+            fetch('/api/upload-media', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    assetId,
+                    fileData: dataUrl,
+                    fileName: filename,
+                    mimeType: detectedMime,
+                    auctionId,
+                    category: sanitizedCategory
+                })
+            }).catch(() => {});
+        }
+
+        return `/api/media/${filename}`;
+    } catch (err) {
+        console.warn("[MediaService] Direct Firestore media upload notice:", err);
+        return null;
+    }
+};
+
+/**
+ * Uploads an image payload directly to Firestore mediaAssets first, falling back to /api/upload-media.
  * Preserves 100% of original bytes, exact resolution, and MIME type (PNG, JPEG, WebP)
  * with zero downsampling, compression, or quality loss.
  */
@@ -231,6 +360,12 @@ export const uploadToMediaEndpoint = async (
     ext?: string,
     mimeType?: string
 ): Promise<string | null> => {
+    // Primary: direct chunked Firestore upload (works identically on Vercel & Node servers, supports 10MB+)
+    const firestoreMediaUrl = await uploadMediaToFirestore(fileOrBlob, category, auctionId, ext, mimeType);
+    if (firestoreMediaUrl) {
+        return firestoreMediaUrl;
+    }
+
     try {
         let base64Payload = '';
         let detectedMime = mimeType || 'image/jpeg';

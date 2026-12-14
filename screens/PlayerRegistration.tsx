@@ -10,6 +10,7 @@ import { useAuction } from '../hooks/useAuction';
 import { compressImage, uploadImageOrFallback, uploadBase64FieldsToStorage, ensurePayloadWithinLimit, fastCompressImageToBlob } from '../utils';
 import { RegistrationPopupModal } from '../components/RegistrationPopupModal';
 import { REGISTRATION_SECTION_OPTIONS, getEffectiveRegistrationPopups } from '../components/RegistrationPopupsEditor';
+import { MediaImage } from '../components/MediaImage';
 
 const TournamentFileInput = ({ label, value, onChange, required, theme, auctionId }: any) => {
     const fileRef = useRef<HTMLInputElement>(null);
@@ -51,8 +52,8 @@ const TournamentFileInput = ({ label, value, onChange, required, theme, auctionI
                     </div>
                 ) : value ? (
                     <div className="flex items-center gap-3">
-                        {typeof value === 'string' && (value.startsWith('http') || value.startsWith('data:')) && (
-                            <img src={value} className="w-8 h-8 object-cover rounded-lg" alt="Preview" referrerPolicy="no-referrer" />
+                        {typeof value === 'string' && (value.startsWith('http') || value.startsWith('data:') || value.startsWith('/api/media/') || value.startsWith('/uploads/') || value.startsWith('media-asset://') || value.startsWith('blob:')) && (
+                            <MediaImage src={value} className="w-8 h-8 object-cover rounded-lg" alt="Preview" />
                         )}
                         <span className="text-xs font-black uppercase text-green-400 flex items-center gap-1">
                             <CheckCircle className="w-3.5 h-3.5" /> Attached
@@ -1964,7 +1965,7 @@ const PlayerRegistration: React.FC = () => {
                                     animate={{ y: 0, opacity: 1 }}
                                     className="rounded-[3rem] overflow-hidden border-4 border-white/20 shadow-[0_0_80px_rgba(255,255,255,0.1)]"
                                 >
-                                    <img src={state.successAdPosterUrl} className="w-full h-auto block" referrerPolicy="no-referrer" />
+                                    <MediaImage src={state.successAdPosterUrl} className="w-full h-auto block" />
                                 </motion.div>
                                 <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.5em] text-center mt-6">SM SPORTS ADVERTISEMENT</p>
                             </div>
@@ -2250,14 +2251,10 @@ const PlayerRegistration: React.FC = () => {
                             >
                                 <div className={`relative z-20 max-w-3xl w-full bg-black border-4 ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/40 shadow-[0_0_50px_rgba(166,255,0,0.2)]' : 'border-amber-500/30 shadow-[0_0_50px_rgba(251,191,36,0.2)]'} rounded-[3rem] overflow-hidden`}>
                                     <div className="w-full overflow-y-auto max-h-[90vh] custom-scrollbar flex flex-col items-center">
-                                        <img 
+                                        <MediaImage 
                                             src={config?.welcomePosterUrl || config?.bannerUrl || null} 
                                             alt="Tournament Poster"
                                             className="w-full h-auto block object-contain" 
-                                            referrerPolicy="no-referrer" 
-                                            loading="eager"
-                                            decoding="async"
-                                            style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         />
                                         
                                         {/* Showcase Gallery after Banner/Poster */}
@@ -2277,11 +2274,10 @@ const PlayerRegistration: React.FC = () => {
                                                             className={`relative rounded-[2rem] overflow-hidden border-2 ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/30 shadow-[0_0_30px_rgba(166,255,0,0.15)]' : 'border-amber-900/30' } bg-black/60 group`}
                                                         >
                                                             <div className="w-full bg-black/80 flex items-center justify-center overflow-hidden min-h-[200px] max-h-[450px]">
-                                                                <img 
+                                                                <MediaImage 
                                                                     src={showcase.imageUrl} 
                                                                     alt={showcase.caption || "Tournament Highlight"}
                                                                     className="w-full h-auto max-h-[450px] object-contain transition-transform duration-500 group-hover:scale-105" 
-                                                                    referrerPolicy="no-referrer" 
                                                                 />
                                                             </div>
                                                             {showcase.caption && (
@@ -2320,7 +2316,7 @@ const PlayerRegistration: React.FC = () => {
                                     <div className="w-full flex-1 flex flex-col items-center justify-center space-y-12">
                                         <div className="w-full flex flex-col md:flex-row items-center justify-between gap-6">
                                            {config?.logoUrl && (
-                                                <img src={config.logoUrl} referrerPolicy="no-referrer" className="w-24 h-24 md:w-32 md:h-32 object-contain drop-shadow-[0_0_20px_rgba(166,255,0,0.4)]" />
+                                                <MediaImage src={config.logoUrl} className="w-24 h-24 md:w-32 md:h-32 object-contain drop-shadow-[0_0_20px_rgba(166,255,0,0.4)]" />
                                            )}
                                            <div className="text-center md:text-right">
                                                <p className="text-[#A6FF00] font-black text-xs md:text-base tracking-[0.4em] mb-1">MAN OF THE SERIES</p>
@@ -2371,10 +2367,9 @@ const PlayerRegistration: React.FC = () => {
                                                 className="relative mb-4 z-20"
                                             >
                                                 <div className={`absolute inset-0 ${isClassicNeon || isNavyGolden ? 'bg-[#A6FF00]' : 'bg-amber-500'} rounded-full blur-[60px] opacity-20 animate-pulse`}></div>
-                                                <img 
+                                                <MediaImage 
                                                     src={config.logoUrl} 
                                                     className={`w-32 h-32 md:w-48 md:h-48 mx-auto object-contain ${isClassicNeon || isNavyGolden ? 'drop-shadow-[0_0_20px_rgba(166,255,0,0.5)]' : 'drop-shadow-[0_0_20px_rgba(251,191,36,0.5)]'}`} 
-                                                    referrerPolicy="no-referrer"
                                                 />
                                             </motion.div>
                                         )}
@@ -2497,28 +2492,6 @@ const PlayerRegistration: React.FC = () => {
 
                 <div className={`${isClassicNeon ? 'max-w-7xl' : 'max-w-4xl'} mx-auto relative z-10`}>
                     {renderAdminBanner()}
-
-                    {/* Registration Form Official Banner */}
-                    {config?.bannerUrl && (
-                        <motion.div
-                            initial={{ opacity: 0, y: -15 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.6 }}
-                            className="max-w-4xl mx-auto mb-8 px-2 sm:px-0"
-                        >
-                            <div className={`relative rounded-[2rem] sm:rounded-[3rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/10 shadow-[0_0_50px_rgba(255,255,255,0.06)]' : 'border-amber-500/20 shadow-2xl'} bg-black/60 group`}>
-                                <img
-                                    src={config.bannerUrl}
-                                    alt={auction?.title || "Registration Banner"}
-                                    referrerPolicy="no-referrer"
-                                    loading="eager"
-                                    decoding="async"
-                                    style={{ imageRendering: '-webkit-optimize-contrast' }}
-                                    className="w-full h-auto block object-contain mx-auto transition-transform duration-500 group-hover:scale-[1.01]"
-                                />
-                            </div>
-                        </motion.div>
-                    )}
 
                     {/* Header & Progress */}
                     <div className="text-center mb-8 md:mb-12">
@@ -2651,16 +2624,21 @@ const PlayerRegistration: React.FC = () => {
                                                             className="space-y-8 text-center"
                                                         >
                                                             <div className={`relative rounded-[3rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/10 shadow-[0_0_50px_rgba(255,255,255,0.05)]' : 'border-amber-500/20 shadow-2xl'} bg-black/60`}>
-                                                                <img 
+                                                                <MediaImage 
                                                                     src={config.welcomePosterUrl || config.bannerUrl} 
                                                                     alt="Tournament Poster"
                                                                     className="w-full h-auto block shadow-2xl object-contain max-h-[85vh] mx-auto" 
-                                                                    referrerPolicy="no-referrer" 
-                                                                    loading="eager"
-                                                                    decoding="async"
-                                                                    style={{ imageRendering: '-webkit-optimize-contrast' }}
                                                                 />
                                                             </div>
+                                                            {config?.welcomePosterUrl && config?.bannerUrl && config.welcomePosterUrl !== config.bannerUrl && (
+                                                                <div className={`relative rounded-[3rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/10 shadow-[0_0_50px_rgba(255,255,255,0.05)]' : 'border-amber-500/20 shadow-2xl'} bg-black/60`}>
+                                                                    <MediaImage
+                                                                        src={config.bannerUrl}
+                                                                        alt={auction?.title || "Tournament Banner"}
+                                                                        className="w-full h-auto block shadow-2xl object-contain max-h-[85vh] mx-auto"
+                                                                    />
+                                                                </div>
+                                                            )}
 
                                                             {/* Showcase Section with Captions */}
                                                             {config?.showcaseImages && config.showcaseImages.length > 0 && (
@@ -2679,11 +2657,10 @@ const PlayerRegistration: React.FC = () => {
                                                                                 className={`relative rounded-[2.5rem] overflow-hidden border-2 ${isClassicNeon ? 'border-white/5' : 'border-amber-900/20'} bg-black/60 group shadow-2xl`}
                                                                             >
                                                                                 <div className="w-full bg-black/80 flex items-center justify-center overflow-hidden min-h-[200px] max-h-[600px]">
-                                                                                    <img 
+                                                                                    <MediaImage 
                                                                                         src={showcase.imageUrl} 
                                                                                         alt={showcase.caption || "Tournament Highlight"}
                                                                                         className="w-full h-auto max-h-[600px] object-contain transition-transform duration-500 group-hover:scale-[1.02]" 
-                                                                                        referrerPolicy="no-referrer" 
                                                                                     />
                                                                                 </div>
                                                                                 {showcase.caption && (
@@ -2976,7 +2953,7 @@ const PlayerRegistration: React.FC = () => {
                                                         </div>
                                                     ) : profilePic ? (
                                                         <div className="w-full h-full bg-white relative group">
-                                                            <img src={profilePic} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                                                            <MediaImage src={profilePic} className="w-full h-full object-cover" />
                                                             <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[10px] font-black uppercase tracking-widest">
                                                                 Click to Replace Photo
                                                             </div>
@@ -3197,7 +3174,7 @@ const PlayerRegistration: React.FC = () => {
                                                         </div>
                                                         
                                                         <div className={`bg-white p-6 rounded-[2.5rem] shadow-2xl ${isClassicNeon || isNavyGolden ? 'shadow-[0_0_50px_rgba(166,255,0,0.3)] border-[#A6FF00]' : 'shadow-[0_0_50px_rgba(251,191,36,0.3)] border-amber-500'} border-8 inline-block mb-10`}>
-                                                            {config.qrCodeUrl && <img src={config.qrCodeUrl} referrerPolicy="no-referrer" className="w-64 h-64 object-contain" />}
+                                                            {config.qrCodeUrl && <MediaImage src={config.qrCodeUrl} className="w-64 h-64 object-contain" />}
                                                         </div>
                                                         
                                                         <div className="space-y-4">
@@ -3224,7 +3201,7 @@ const PlayerRegistration: React.FC = () => {
                                                                         </div>
                                                                     ) : paymentScreenshot ? (
                                                                         <div className="relative group w-full h-full flex items-center justify-center">
-                                                                            <img src={paymentScreenshot} referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain p-2" />
+                                                                            <MediaImage src={paymentScreenshot} className="max-h-full max-w-full object-contain p-2" />
                                                                             <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[9px] font-black uppercase tracking-widest">
                                                                                 Click to Replace
                                                                             </div>
@@ -3506,13 +3483,9 @@ const PlayerRegistration: React.FC = () => {
                                 className="relative z-20 max-w-2xl w-full bg-black border-4 border-amber-500/30 rounded-[3rem] overflow-hidden shadow-[0_0_50px_rgba(251,191,36,0.2)]"
                             >
                                 <div className="w-full overflow-y-auto max-h-[90vh] custom-scrollbar flex flex-col items-center">
-                                    <img 
+                                    <MediaImage 
                                         src={config?.welcomePosterUrl || config?.bannerUrl || null} 
                                         alt="Tournament Poster"
-                                        referrerPolicy="no-referrer" 
-                                        loading="eager"
-                                        decoding="async"
-                                        style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         className="w-full h-auto block object-contain" 
                                     />
                                     <div className="p-8 bg-black/95 border-t border-amber-500/20 text-center">
@@ -3616,13 +3589,9 @@ const PlayerRegistration: React.FC = () => {
                             >
                                 {config?.bannerUrl && (
                                     <div className={`w-full rounded-2xl mb-6 overflow-hidden border ${isClassicNeon || isNavyGolden ? 'border-[#A6FF00]/20' : 'border-amber-500/20'} shadow-2xl bg-black/40`}>
-                                        <img 
+                                        <MediaImage 
                                             src={config.bannerUrl} 
                                             alt="Registration Banner"
-                                            referrerPolicy="no-referrer" 
-                                            loading="eager"
-                                            decoding="async"
-                                            style={{ imageRendering: '-webkit-optimize-contrast' }}
                                             className="w-full h-auto max-h-[600px] object-contain block mx-auto" 
                                         />
                                     </div>
@@ -3656,13 +3625,9 @@ const PlayerRegistration: React.FC = () => {
                             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2"></div>
                             {config?.bannerUrl && (
                                 <div className="w-full max-w-4xl mx-auto rounded-2xl mb-6 overflow-hidden border border-white/20 shadow-2xl bg-black/40 relative z-10">
-                                    <img 
+                                    <MediaImage 
                                         src={config.bannerUrl} 
                                         alt="Registration Banner"
-                                        referrerPolicy="no-referrer" 
-                                        loading="eager"
-                                        decoding="async"
-                                        style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         className="w-full h-auto max-h-[600px] object-contain block mx-auto" 
                                     />
                                 </div>
@@ -3892,7 +3857,7 @@ const PlayerRegistration: React.FC = () => {
                                                 </div>
                                             ) : profilePic ? (
                                                 <div className="w-full h-full relative group">
-                                                    <img src={profilePic} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                                                    <MediaImage src={profilePic} className="w-full h-full object-cover" />
                                                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[10px] font-black uppercase tracking-widest">
                                                         Click to Replace Photo
                                                     </div>
@@ -3949,7 +3914,7 @@ const PlayerRegistration: React.FC = () => {
                                                 </div>
                                                 
                                                 <div className={`p-6 bg-white rounded-[2.5rem] shadow-2xl border-4 ${isNavyGolden ? 'border-[#ffd700]' : isAdvaya ? 'border-amber-500' : 'border-blue-600'}`}>
-                                                    <img src={config.qrCodeUrl} referrerPolicy="no-referrer" className="w-64 h-64 object-contain" />
+                                                    <MediaImage src={config.qrCodeUrl} className="w-64 h-64 object-contain" />
                                                 </div>
 
                                                 <div className="flex items-center gap-4 w-full max-w-xs">
