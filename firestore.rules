@@ -143,6 +143,16 @@ service cloud.firestore {
       allow write: if isSignedIn();
     }
 
+    match /mediaAssets/{assetId} {
+      allow read: if true;
+      allow write: if true;
+
+      match /chunks/{chunkId} {
+        allow read: if true;
+        allow write: if true;
+      }
+    }
+
     match /matches/{matchId} {
       allow read: if true;
       allow write: if isSignedIn();

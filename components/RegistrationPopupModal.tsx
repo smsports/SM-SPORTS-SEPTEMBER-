@@ -146,6 +146,9 @@ export const RegistrationPopupModal: React.FC<RegistrationPopupModalProps> = ({
                                         src={popup.imageUrl}
                                         alt={popup.title || 'Registration notice'}
                                         referrerPolicy="no-referrer"
+                                        loading="eager"
+                                        decoding="async"
+                                        style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         className="w-full h-auto max-h-[65vh] object-contain mx-auto block"
                                     />
                                 </div>

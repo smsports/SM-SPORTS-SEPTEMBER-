@@ -2256,6 +2256,8 @@ const PlayerRegistration: React.FC = () => {
                                             className="w-full h-auto block object-contain" 
                                             referrerPolicy="no-referrer" 
                                             loading="eager"
+                                            decoding="async"
+                                            style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         />
                                         
                                         {/* Showcase Gallery after Banner/Poster */}
@@ -2510,6 +2512,8 @@ const PlayerRegistration: React.FC = () => {
                                     alt={auction?.title || "Registration Banner"}
                                     referrerPolicy="no-referrer"
                                     loading="eager"
+                                    decoding="async"
+                                    style={{ imageRendering: '-webkit-optimize-contrast' }}
                                     className="w-full h-auto block object-contain mx-auto transition-transform duration-500 group-hover:scale-[1.01]"
                                 />
                             </div>
@@ -2653,6 +2657,8 @@ const PlayerRegistration: React.FC = () => {
                                                                     className="w-full h-auto block shadow-2xl object-contain max-h-[85vh] mx-auto" 
                                                                     referrerPolicy="no-referrer" 
                                                                     loading="eager"
+                                                                    decoding="async"
+                                                                    style={{ imageRendering: '-webkit-optimize-contrast' }}
                                                                 />
                                                             </div>
 
@@ -3505,6 +3511,8 @@ const PlayerRegistration: React.FC = () => {
                                         alt="Tournament Poster"
                                         referrerPolicy="no-referrer" 
                                         loading="eager"
+                                        decoding="async"
+                                        style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         className="w-full h-auto block object-contain" 
                                     />
                                     <div className="p-8 bg-black/95 border-t border-amber-500/20 text-center">
@@ -3613,6 +3621,8 @@ const PlayerRegistration: React.FC = () => {
                                             alt="Registration Banner"
                                             referrerPolicy="no-referrer" 
                                             loading="eager"
+                                            decoding="async"
+                                            style={{ imageRendering: '-webkit-optimize-contrast' }}
                                             className="w-full h-auto max-h-[600px] object-contain block mx-auto" 
                                         />
                                     </div>
@@ -3651,6 +3661,8 @@ const PlayerRegistration: React.FC = () => {
                                         alt="Registration Banner"
                                         referrerPolicy="no-referrer" 
                                         loading="eager"
+                                        decoding="async"
+                                        style={{ imageRendering: '-webkit-optimize-contrast' }}
                                         className="w-full h-auto max-h-[600px] object-contain block mx-auto" 
                                     />
                                 </div>

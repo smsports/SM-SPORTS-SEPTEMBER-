@@ -220,13 +220,77 @@ export const fastCompressImageToBlob = async (
 };
 
 /**
+ * Uploads an image payload directly to the app's dedicated /api/upload-media service.
+ * Preserves 100% of original bytes, exact resolution, and MIME type (PNG, JPEG, WebP)
+ * with zero downsampling, compression, or quality loss.
+ */
+export const uploadToMediaEndpoint = async (
+    fileOrBlob: File | Blob | string,
+    category: string = 'media',
+    auctionId: string = 'general',
+    ext?: string,
+    mimeType?: string
+): Promise<string | null> => {
+    try {
+        let base64Payload = '';
+        let detectedMime = mimeType || 'image/jpeg';
+        let originalFileName = '';
+
+        if (typeof fileOrBlob === 'string') {
+            if (fileOrBlob.startsWith('/api/media/') || fileOrBlob.startsWith('/uploads/') || fileOrBlob.startsWith('http://') || fileOrBlob.startsWith('https://')) {
+                return fileOrBlob;
+            }
+            if (fileOrBlob.startsWith('blob:')) {
+                const r = await fetch(fileOrBlob);
+                const b = await r.blob();
+                detectedMime = b.type || detectedMime;
+                base64Payload = await fileToDataUrl(b);
+            } else if (fileOrBlob.startsWith('data:')) {
+                base64Payload = fileOrBlob;
+                const m = fileOrBlob.match(/^data:([^;]+);/);
+                if (m) detectedMime = m[1];
+            } else {
+                return fileOrBlob;
+            }
+        } else {
+            detectedMime = fileOrBlob.type || detectedMime;
+            originalFileName = (fileOrBlob as any).name || '';
+            base64Payload = await fileToDataUrl(fileOrBlob);
+        }
+
+        const res = await fetch('/api/upload-media', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                fileData: base64Payload,
+                fileName: originalFileName,
+                mimeType: detectedMime,
+                auctionId,
+                category
+            })
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            if (data?.success && data?.url) {
+                return data.url;
+            }
+        }
+    } catch (err) {
+        console.warn("[MediaService] Client upload request notice:", err);
+    }
+    return null;
+};
+
+/**
  * Uploads a Blob or File directly to Firebase Storage and returns the permanent HTTPS download URL.
  * Preserves original resolution, byte streams, and MIME types up to 10MB+.
  */
 export const uploadFileToStorage = async (
     fileOrBlob: Blob | File,
     path: string,
-    timeoutMs?: number
+    timeoutMs?: number,
+    mimeType?: string
 ): Promise<string | null> => {
     if (!storage) {
         console.warn("Firebase Storage is not initialized.");
@@ -236,7 +300,7 @@ export const uploadFileToStorage = async (
     try {
         await ensureAuthForStorage();
         const fileRef = storage.ref(path);
-        const contentType = (fileOrBlob as any).type || 'image/jpeg';
+        const contentType = mimeType || (fileOrBlob as any).type || 'image/jpeg';
         const metadata = {
             contentType,
             cacheControl: 'public,max-age=31536000'
@@ -267,11 +331,11 @@ export const uploadFileToStorage = async (
 };
 
 /**
- * Uploads an image or document file directly to Firebase Storage and returns the permanent Storage download URL.
+ * Uploads an image or document file directly to the dedicated media service or Firebase Storage.
  * Accepts original File, Blob, or Data URL.
  * Preserves the 100% original image quality, exact resolution, and original MIME type (PNG, JPEG, WebP)
  * with zero downscaling or blurriness, even for large images up to 10MB+.
- * Falls back to safe inline storage only if Firebase Storage is completely unreachable.
+ * Falls back to safe inline storage only if both endpoints are completely unreachable.
  */
 export const uploadImageOrFallback = async (
     file: File | Blob | string,
@@ -281,8 +345,13 @@ export const uploadImageOrFallback = async (
 ): Promise<string> => {
     if (!file) return '';
 
-    // If it's already an external HTTP/HTTPS URL, return as-is
-    if (typeof file === 'string' && (file.startsWith('http://') || file.startsWith('https://'))) {
+    // If it's already an external HTTP/HTTPS URL or /api/media/ or /uploads/, return as-is
+    if (typeof file === 'string' && (
+        file.startsWith('http://') || 
+        file.startsWith('https://') || 
+        file.startsWith('/api/media/') || 
+        file.startsWith('/uploads/')
+    )) {
         return file;
     }
 
@@ -308,15 +377,17 @@ export const uploadImageOrFallback = async (
             else if (ext === 'svg') mimeType = 'image/svg+xml';
             else if (ext === 'gif') mimeType = 'image/gif';
         }
-    } else if (typeof file === 'string' && file.startsWith('data:')) {
-        const mimeMatch = file.substring(0, 40).match(/data:([^;]+);/);
-        if (mimeMatch && mimeMatch[1]) {
-            mimeType = mimeMatch[1].toLowerCase();
-            if (mimeType.includes('png')) ext = 'png';
-            else if (mimeType.includes('webp')) ext = 'webp';
-            else if (mimeType.includes('gif')) ext = 'gif';
-            else if (mimeType.includes('svg')) ext = 'svg';
-            else if (mimeType.includes('jpeg') || mimeType.includes('jpg')) ext = 'jpg';
+    } else if (typeof file === 'string') {
+        if (file.startsWith('data:')) {
+            const mimeMatch = file.substring(0, 40).match(/data:([^;]+);/);
+            if (mimeMatch && mimeMatch[1]) {
+                mimeType = mimeMatch[1].toLowerCase();
+                if (mimeType.includes('png')) ext = 'png';
+                else if (mimeType.includes('webp')) ext = 'webp';
+                else if (mimeType.includes('gif')) ext = 'gif';
+                else if (mimeType.includes('svg')) ext = 'svg';
+                else if (mimeType.includes('jpeg') || mimeType.includes('jpg')) ext = 'jpg';
+            }
         }
     }
 
@@ -326,25 +397,51 @@ export const uploadImageOrFallback = async (
     const path = `auctions/${auctionId}/registrations/${sanitizedCategory}_${timestamp}_${random}.${ext}`;
 
     // Prepare original blob without any lossy downscaling or dimension clamping
-    let blobToUpload: Blob;
+    let blobToUpload: Blob | null = null;
     if (typeof file === 'string') {
-        blobToUpload = dataUrlToBlob(file);
+        if (file.startsWith('blob:')) {
+            try {
+                const res = await fetch(file);
+                blobToUpload = await res.blob();
+                if (blobToUpload?.type) mimeType = blobToUpload.type;
+            } catch (_) {}
+        } else if (file.startsWith('data:')) {
+            blobToUpload = dataUrlToBlob(file);
+        }
     } else {
         blobToUpload = file;
     }
 
-    // Step 1: Upload original pristine file (up to 10MB+) directly to Firebase Storage
+    // Step 1: Upload pristine original file (up to 25MB+) to the dedicated high-res media service
+    // This retains 100% original binary bytes on disk and in Firestore mediaAssets backup
     try {
-        const storageUrl = await uploadFileToStorage(blobToUpload, path);
-        if (storageUrl) {
-            return storageUrl;
+        const mediaEndpointUrl = await uploadToMediaEndpoint(
+            blobToUpload || file,
+            sanitizedCategory,
+            auctionId,
+            ext,
+            mimeType
+        );
+        if (mediaEndpointUrl) {
+            return mediaEndpointUrl;
         }
     } catch (err) {
-        console.warn("Direct storage upload failed, attempting fallback:", err);
+        console.warn("[Upload] Media endpoint upload notice:", err);
     }
 
-    // Step 2: Fallback ONLY when Firebase Storage is unreachable/offline:
-    // Safely bounded so Firestore document limits (1MB) are not breached
+    // Step 2: Try Firebase Storage if initialized and reachable
+    if (blobToUpload) {
+        try {
+            const storageUrl = await uploadFileToStorage(blobToUpload, path, undefined, mimeType);
+            if (storageUrl) {
+                return storageUrl;
+            }
+        } catch (err) {
+            console.warn("[Upload] Firebase Storage upload notice:", err);
+        }
+    }
+
+    // Step 3: Absolute fallback ONLY if both server media endpoint and Firebase Storage are unreachable
     if (typeof file === 'string') {
         if (file.length <= 450000) {
             return file;
@@ -1183,12 +1280,24 @@ const compressInlineDataImages = async (
     maxWidth: number,
     maxHeight: number
 ) => {
-    const compressOne = async (val: any): Promise<any> => {
-        if (typeof val === 'string' && val.startsWith('data:image/') && val.length > maxDataUrlLength) {
+    const uploadOrCompressOne = async (val: any, category: string): Promise<any> => {
+        if (typeof val === 'string' && (val.startsWith('data:image/') || val.startsWith('blob:'))) {
+            // Priority 1: Upload to media service to retain 100% original quality without any downscaling
             try {
-                return await compressImage(val, { maxWidth, maxHeight, maxDataUrlLength });
-            } catch {
-                return val;
+                const uploadedUrl = await uploadToMediaEndpoint(val, category, cleanData.id || 'general');
+                if (uploadedUrl) {
+                    return uploadedUrl;
+                }
+            } catch (err) {
+                console.warn("[compressInlineDataImages] Upload fallback notice:", err);
+            }
+            // Priority 2: Only compress if media endpoint is unreachable and payload exceeds budget
+            if (val.length > maxDataUrlLength) {
+                try {
+                    return await compressImage(val, { maxWidth, maxHeight, maxDataUrlLength });
+                } catch {
+                    return val;
+                }
             }
         }
         return val;
@@ -1196,7 +1305,7 @@ const compressInlineDataImages = async (
 
     for (const topKey of ['logoUrl', 'auctionLogoUrl', 'successAdPosterUrl', 'globalJerseyUrl', 'globalJerseyOverlayUrl']) {
         if (cleanData[topKey]) {
-            cleanData[topKey] = await compressOne(cleanData[topKey]);
+            cleanData[topKey] = await uploadOrCompressOne(cleanData[topKey], topKey);
         }
     }
 
@@ -1204,16 +1313,27 @@ const compressInlineDataImages = async (
         const rc = { ...cleanData.registrationConfig };
         for (const rcKey of ['bannerUrl', 'welcomePosterUrl', 'logoUrl', 'qrCodeUrl']) {
             if (rc[rcKey]) {
-                rc[rcKey] = await compressOne(rc[rcKey]);
+                rc[rcKey] = await uploadOrCompressOne(rc[rcKey], `reg_${rcKey}`);
             }
         }
         if (Array.isArray(rc.showcaseImages)) {
             rc.showcaseImages = await Promise.all(
-                rc.showcaseImages.slice(0, 10).map(async (item: any) => {
+                rc.showcaseImages.slice(0, 10).map(async (item: any, idx: number) => {
                     if (!item || typeof item !== 'object') return item;
                     return {
                         ...item,
-                        imageUrl: await compressOne(item.imageUrl)
+                        imageUrl: await uploadOrCompressOne(item.imageUrl, `reg_showcase_${idx}`)
+                    };
+                })
+            );
+        }
+        if (Array.isArray(rc.formPopups)) {
+            rc.formPopups = await Promise.all(
+                rc.formPopups.slice(0, 20).map(async (p: any, idx: number) => {
+                    if (!p || typeof p !== 'object') return p;
+                    return {
+                        ...p,
+                        imageUrl: p.imageUrl ? await uploadOrCompressOne(p.imageUrl, `reg_popup_${p.id || idx}`) : p.imageUrl
                     };
                 })
             );

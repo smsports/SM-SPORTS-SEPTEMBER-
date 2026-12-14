@@ -16,20 +16,28 @@ import {
     handleReconcilePayment,
     handleYoutubeChannelVideos,
 } from './lib/razorpayBackend';
+import {
+    handleUploadMedia,
+    handleGetMedia,
+    getUploadsDirectories,
+} from './lib/mediaService';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Initialize upload directories on startup
+getUploadsDirectories();
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 
-// Capture rawBody buffer for HMAC SHA256 webhook signature verification
+// Capture rawBody buffer for HMAC SHA256 webhook signature verification (supports uploads up to 35MB)
 app.use(express.json({
-    limit: '20mb',
+    limit: '35mb',
     verify: (req: any, _res, buf) => {
         req.rawBody = buf;
     },
@@ -37,7 +45,7 @@ app.use(express.json({
 
 app.use(express.urlencoded({
     extended: true,
-    limit: '20mb',
+    limit: '35mb',
     verify: (req: any, _res, buf) => {
         req.rawBody = buf;
     },
@@ -60,6 +68,10 @@ app.post(webhookEndpoints, (req: Request, res: Response) => handleWebhookPost(re
 app.post('/api/verify-payment', (req: Request, res: Response) => handleVerifyPayment(req, res));
 app.post(['/api/reconcile-payment', '/reconcile-payment'], (req: Request, res: Response) => handleReconcilePayment(req, res));
 app.get('/api/youtube-channel-videos', (req: Request, res: Response) => handleYoutubeChannelVideos(req, res));
+
+// Dedicated original high-resolution media service
+app.post('/api/upload-media', (req: Request, res: Response) => handleUploadMedia(req, res));
+app.get(['/api/media/:filename', '/uploads/:filename'], (req: Request, res: Response) => handleGetMedia(req, res));
 
 // -------------------------------------------------------------
 // PWA MANIFEST & ANDROID DIGITAL ASSET LINKS
