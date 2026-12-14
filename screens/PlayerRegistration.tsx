@@ -554,6 +554,21 @@ const PlayerRegistration: React.FC = () => {
     const [playerID, setPlayerID] = useState('');
     const [waitlistSuccess, setWaitlistSuccess] = useState(false);
     const [showAdLocal, setShowAdLocal] = useState(true);
+    const [draftNotice, setDraftNotice] = useState<{
+        show: boolean;
+        status: 'DISMISSED' | 'FAILED';
+        message?: string;
+        regId?: string;
+    }>({ show: false, status: 'DISMISSED' });
+    const [paymentVerifiedInfo, setPaymentVerifiedInfo] = useState<{
+        paymentId?: string;
+        verifiedVia?: string;
+        amount?: number;
+    } | null>(null);
+    const [reconcilingReturn, setReconcilingReturn] = useState(false);
+    const activeReconcileRef = useRef(false);
+    const pendingUnsubRef = useRef<(() => void) | null>(null);
+    const draftBannerRef = useRef<HTMLDivElement | null>(null);
 
     const isAuctionAdmin = Boolean(
         isAdminParam || 
@@ -744,9 +759,12 @@ const PlayerRegistration: React.FC = () => {
             : (isCodeFeeWaived ? (config?.fee || 0) : 0));
     const finalFee = isAdminMode ? 0 : Math.max(0, (config?.fee || 0) - discountAmount);
 
+    const returnPaymentParam = searchParams.get('payment');
+    const returnRegIdParam = searchParams.get('regId');
+
     useEffect(() => {
         if (config) {
-            if (isAdminMode) {
+            if (isAdminMode || returnPaymentParam === 'received' || returnPaymentParam === 'draft' || Boolean(returnRegIdParam)) {
                 setShowPoster(false);
                 setShowBattleEntrance(false);
                 setBattleStarted(true);
@@ -777,7 +795,7 @@ const PlayerRegistration: React.FC = () => {
                 setBattleStarted(true);
             }
         }
-    }, [config, isClassicNeon, isAdvaya, isNavyGolden, isAdminMode]);
+    }, [config, isClassicNeon, isAdvaya, isNavyGolden, isAdminMode, returnPaymentParam, returnRegIdParam]);
 
     useEffect(() => {
         const script = document.createElement('script');
@@ -1005,28 +1023,187 @@ const PlayerRegistration: React.FC = () => {
         };
     }, [id]);
 
-    // Check if returning user had a pending UPI registration that succeeded via webhook
+    // Webhook-free Razorpay return, redirect & tab-focus recovery for pending/draft registrations
     useEffect(() => {
         if (!id) return;
-        const pendingRegId = localStorage.getItem(`pending_reg_${id}`);
-        if (!pendingRegId) return;
+        const regIdParam = searchParams.get('regId');
+        const paymentParam = searchParams.get('payment');
+        const paymentIdParam = searchParams.get('paymentId');
+        const orderIdParam = searchParams.get('orderId');
+        const reasonParam = searchParams.get('reason');
+        const storedRegId = localStorage.getItem(`pending_reg_${id}`);
+        const targetRegId = regIdParam || storedRegId;
 
-        const unsubPendingCheck = db.collection('auctions').doc(id).collection('registrations').doc(pendingRegId).onSnapshot(snap => {
-            if (snap.exists) {
-                const data = snap.data();
-                if (data?.paymentStatus === 'PAID' || data?.status === 'APPROVED') {
-                    console.log("[Auto-Recovered] Pending payment verified via webhook!");
-                    setPlayerID(data?.playerID || pendingRegId);
-                    setSuccess(true);
-                    localStorage.removeItem(`pending_reg_${id}`);
+        if (!targetRegId) return;
+
+        if (regIdParam && paymentParam === 'draft') {
+            localStorage.setItem(`pending_reg_${id}`, regIdParam);
+            setDraftNotice({
+                show: true,
+                status: reasonParam ? 'FAILED' : 'DISMISSED',
+                message: reasonParam || 'Payment was not completed. Your form has been saved as a Draft.',
+                regId: regIdParam,
+            });
+            setShowPoster(false);
+            setShowBattleEntrance(false);
+            setBattleStarted(true);
+        }
+
+        let cancelled = false;
+
+        const confirmPaidRegistration = (data: any, docId: string, fallbackVerifiedVia?: string) => {
+            if (cancelled) return;
+            setPlayerID(data?.playerID || docId);
+            setPaymentVerifiedInfo({
+                paymentId: data?.razorpayPaymentId || paymentIdParam || '',
+                verifiedVia: data?.paymentVerifiedVia || fallbackVerifiedVia || 'REDIRECT_CALLBACK',
+                amount: data?.amountPaid || data?.finalFeePaid || finalFee || config?.fee || 0,
+            });
+            setDraftNotice({ show: false, status: 'DISMISSED' });
+            localStorage.removeItem(`pending_reg_${id}`);
+            setReconcilingReturn(false);
+            setShowPoster(false);
+            setShowBattleEntrance(false);
+            setBattleStarted(true);
+            setSuccess(true);
+            setSubmitting(false);
+        };
+
+        const runReconcileCheck = async (showSpinner = false) => {
+            if (cancelled || activeReconcileRef.current) return;
+            activeReconcileRef.current = true;
+            if (showSpinner) setReconcilingReturn(true);
+            try {
+                const res = await fetch('/api/reconcile-payment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        auctionId: id,
+                        registrationId: targetRegId,
+                        ...(orderIdParam ? { razorpayOrderId: orderIdParam } : {}),
+                        ...(paymentIdParam ? { razorpayPaymentId: paymentIdParam } : {}),
+                    }),
+                });
+                const contentType = res.headers.get('content-type') || '';
+                if (res.ok && contentType.includes('application/json')) {
+                    const data = await res.json();
+                    if (data?.reconciled) {
+                        const verifiedVia = paymentParam === 'received' ? 'REDIRECT_CALLBACK' : 'RETURN_RECONCILE';
+                        try {
+                            const regDocRef = db.collection('auctions').doc(id).collection('registrations').doc(targetRegId);
+                            const updateData: any = {
+                                paymentStatus: 'PAID',
+                                isDraft: false,
+                                razorpayPaymentId: data.paymentId || paymentIdParam || '',
+                                razorpayOrderId: data.orderId || orderIdParam || '',
+                                amountPaid: data.amount || finalFee || 0,
+                                paymentVerifiedAt: Date.now(),
+                                paymentVerifiedVia: verifiedVia,
+                                lastPaymentError: '',
+                            };
+                            if (config?.autoApprove) {
+                                updateData.status = 'APPROVED';
+                            }
+                            await regDocRef.update(updateData);
+                        } catch {
+                            // Server Admin SDK update or Firestore rules may already have updated it
+                        }
+                        confirmPaidRegistration(
+                            {
+                                razorpayPaymentId: data.paymentId || paymentIdParam || '',
+                                amountPaid: data.amount || finalFee || 0,
+                                paymentVerifiedVia: verifiedVia,
+                            },
+                            targetRegId,
+                            verifiedVia
+                        );
+                        return;
+                    }
                 }
+                if (paymentParam === 'received' && !cancelled) {
+                    // Check Firestore directly in case server already updated it
+                    const docSnap = await db.collection('auctions').doc(id).collection('registrations').doc(targetRegId).get().catch(() => null);
+                    if (docSnap?.exists && (docSnap.data()?.paymentStatus === 'PAID' || docSnap.data()?.status === 'APPROVED')) {
+                        confirmPaidRegistration(docSnap.data(), targetRegId, 'REDIRECT_CALLBACK');
+                        return;
+                    }
+                    setDraftNotice({
+                        show: true,
+                        status: 'DISMISSED',
+                        message: 'We could not confirm payment capture yet. Your form is saved as a Draft—click Complete Payment Now if needed.',
+                        regId: targetRegId,
+                    });
+                }
+            } catch (err) {
+                console.warn('[Auto-Reconcile Notice]:', err);
+            } finally {
+                activeReconcileRef.current = false;
+                if (!cancelled) setReconcilingReturn(false);
             }
-        }, err => {
-            console.warn("Could not check pending registration:", err);
-        });
+        };
 
-        return () => unsubPendingCheck();
-    }, [id]);
+        const unsubPendingCheck = db
+            .collection('auctions')
+            .doc(id)
+            .collection('registrations')
+            .doc(targetRegId)
+            .onSnapshot(
+                (snap) => {
+                    if (!snap.exists || cancelled) return;
+                    const data = snap.data() || {};
+                    if (data.paymentStatus === 'PAID' || data.status === 'APPROVED') {
+                        confirmPaidRegistration(data, targetRegId, paymentParam === 'received' ? 'REDIRECT_CALLBACK' : 'RETURN_RECONCILE');
+                    } else if (data.fullName) {
+                        // Hydrate form details from saved Draft after redirect/reload if current form is empty
+                        setFormData((prev: any) => (
+                            prev.fullName
+                                ? prev
+                                : {
+                                      ...prev,
+                                      fullName: data.fullName || '',
+                                      mobile: data.mobile || '',
+                                      dob: data.dob || '',
+                                      gender: data.gender || '',
+                                      playerType: data.playerType || '',
+                                      jerseyName: data.jerseyName || '',
+                                      jerseyNumber: data.jerseyNumber || '',
+                                      jerseySize: data.jerseySize || '',
+                                      category: data.category || 'Standard',
+                                      battleOath: true,
+                                  }
+                        ));
+                        if (data.profilePic) {
+                            setProfilePic((prev) => prev || data.profilePic);
+                        }
+                        if (data.playerID) {
+                            setPlayerID((prev) => prev || data.playerID);
+                        }
+                    }
+                },
+                (err) => {
+                    console.warn('Could not check pending registration:', err);
+                }
+            );
+
+        if (paymentParam === 'received' || storedRegId) {
+            runReconcileCheck(paymentParam === 'received');
+        }
+
+        const handleReturnCheck = () => {
+            if (document.visibilityState === 'visible' && localStorage.getItem(`pending_reg_${id}`)) {
+                runReconcileCheck(false);
+            }
+        };
+        window.addEventListener('focus', handleReturnCheck);
+        document.addEventListener('visibilitychange', handleReturnCheck);
+
+        return () => {
+            cancelled = true;
+            unsubPendingCheck();
+            window.removeEventListener('focus', handleReturnCheck);
+            document.removeEventListener('visibilitychange', handleReturnCheck);
+        };
+    }, [id, searchParams, config?.autoApprove]);
 
     const validateCaptainCode = async (code: string) => {
         if (!code || !id) return;
@@ -1448,10 +1625,13 @@ const PlayerRegistration: React.FC = () => {
 
         try {
             setSubmitting(true);
-            const generatedID = `WAR-${Math.floor(1000 + Math.random() * 9000)}`;
+            setDraftNotice({ show: false, status: 'DISMISSED' });
+            const existingDraftId = localStorage.getItem(`pending_reg_${id}`) || '';
+            const generatedID = playerID || `WAR-${Math.floor(1000 + Math.random() * 9000)}`;
             setPlayerID(generatedID);
 
-            // 1. Prepare submission data and upload base64 images to Storage
+            // 1. Prepare Draft submission data and upload base64 images to Storage
+            const now = Date.now();
             const submissionData = {
                 ...formData, 
                 profilePic: profilePic || '',
@@ -1466,10 +1646,13 @@ const PlayerRegistration: React.FC = () => {
                 paymentScreenshotUrl: '',
                 discountApplied: discountAmount || 0,
                 finalFeePaid: finalFee || 0,
+                isDraft: true,
+                draftUpdatedAt: now,
                 paymentStatus: 'PENDING_PAYMENT',
+                lastPaymentError: '',
                 registeredByAdmin: false,
                 promoCodeUsed: couponCode || (validatedOrganiserCode ? validatedOrganiserCode.code : ''),
-                submittedAt: Date.now(), 
+                submittedAt: now, 
                 status: 'PENDING'
             };
 
@@ -1478,7 +1661,7 @@ const PlayerRegistration: React.FC = () => {
             if (cleanSubmissionData.profilePic) cleanSubmissionData.photoUrl = cleanSubmissionData.profilePic;
             cleanSubmissionData = await ensurePayloadWithinLimit(cleanSubmissionData, 600000);
 
-            // 2. Attempt backend order creation, with automatic resilient fallback
+            // 2. Attempt backend order creation (reusing existing unpaid Draft doc if present)
             let orderId: string | undefined = undefined;
             let registrationId: string = '';
             let keyId: string = config?.razorpayKey || "";
@@ -1493,7 +1676,8 @@ const PlayerRegistration: React.FC = () => {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         auctionId: id,
-                        registrationData: cleanSubmissionData
+                        registrationData: cleanSubmissionData,
+                        existingRegistrationId: existingDraftId || undefined,
                     })
                 });
 
@@ -1507,56 +1691,87 @@ const PlayerRegistration: React.FC = () => {
                         if (orderData.amount) chargeAmount = orderData.amount;
                         if (orderData.currency) currencyCode = orderData.currency;
                         if (orderData.keyId) keyId = orderData.keyId;
+                        if (orderData.playerID) setPlayerID(orderData.playerID);
                     }
                 }
             } catch (backendOrderErr) {
-                console.warn("[Razorpay] Backend order endpoint unreachable, using direct Firestore pre-registration fallback:", backendOrderErr);
+                console.warn("[Razorpay] Backend order endpoint unreachable, using direct Firestore draft fallback:", backendOrderErr);
             }
 
-            // Fallback: If backend order creation was not reached OR could not write to Firestore (no Admin creds),
-            // pre-create the pending registration directly in Firestore with the matching registrationId & razorpayOrderId
+            // Fallback: reuse existing unpaid Draft doc in Firestore or create one before opening Checkout
+            const draftDocPayload: any = {
+                ...cleanSubmissionData,
+                ...(orderId ? { razorpayOrderId: orderId } : {}),
+                isDraft: true,
+                draftUpdatedAt: Date.now(),
+                paymentStatus: 'PENDING_PAYMENT',
+                status: 'PENDING',
+                amountExpected: finalFee,
+                finalFeePaid: finalFee,
+                currency: 'INR',
+                paymentMethod: 'RAZORPAY',
+                lastPaymentError: '',
+            };
+
             if (!registrationId) {
-                const pendingDocRef = await db.collection('auctions').doc(id).collection('registrations').add({
-                    ...cleanSubmissionData,
-                    ...(orderId ? { razorpayOrderId: orderId } : {}),
-                    paymentStatus: 'PENDING_PAYMENT',
-                    status: 'PENDING',
-                    amountExpected: finalFee,
-                    finalFeePaid: finalFee,
-                    currency: 'INR',
-                    paymentMethod: 'RAZORPAY',
-                    submittedAt: Date.now()
-                });
-                registrationId = pendingDocRef.id;
-                console.log("[Razorpay] Pre-created pending registration in Firestore:", registrationId);
+                let reusedClientDraft = false;
+                if (existingDraftId) {
+                    try {
+                        const existingSnap = await db.collection('auctions').doc(id).collection('registrations').doc(existingDraftId).get();
+                        const existingData = existingSnap.data();
+                        if (existingSnap.exists && existingData?.paymentStatus !== 'PAID' && existingData?.status !== 'APPROVED') {
+                            await existingSnap.ref.set(
+                                {
+                                    ...draftDocPayload,
+                                    id: existingDraftId,
+                                    submittedAt: existingData?.submittedAt || Date.now(),
+                                },
+                                { merge: true }
+                            );
+                            registrationId = existingDraftId;
+                            reusedClientDraft = true;
+                        }
+                    } catch {
+                        // fall through to creating a new draft doc
+                    }
+                }
+                if (!reusedClientDraft) {
+                    const pendingDocRef = await db.collection('auctions').doc(id).collection('registrations').add({
+                        ...draftDocPayload,
+                        submittedAt: Date.now()
+                    });
+                    registrationId = pendingDocRef.id;
+                }
             } else if (!serverPersisted) {
-                await db.collection('auctions').doc(id).collection('registrations').doc(registrationId).set({
-                    ...cleanSubmissionData,
-                    id: registrationId,
-                    ...(orderId ? { razorpayOrderId: orderId } : {}),
-                    paymentStatus: 'PENDING_PAYMENT',
-                    status: 'PENDING',
-                    amountExpected: finalFee,
-                    finalFeePaid: finalFee,
-                    currency: 'INR',
-                    paymentMethod: 'RAZORPAY',
-                    submittedAt: Date.now()
-                });
-                console.log("[Razorpay] Client persisted pending registration for order:", orderId, registrationId);
+                await db.collection('auctions').doc(id).collection('registrations').doc(registrationId).set(
+                    {
+                        ...draftDocPayload,
+                        id: registrationId,
+                        submittedAt: Date.now()
+                    },
+                    { merge: true }
+                );
             }
 
-            // Save pending registration id to localStorage so re-entering the page recovers state
+            // Persist draft registration ID so retries reuse the same doc and redirects recover state
             localStorage.setItem(`pending_reg_${id}`, registrationId);
 
-            // 3. Setup real-time listener on the Firestore registration doc!
-            // When Razorpay webhook receives payment from UPI / GPay / PhonePe independently,
-            // this listener triggers immediately and shows verification screen automatically.
-            db.collection('auctions').doc(id).collection('registrations').doc(registrationId).onSnapshot(docSnap => {
+            // 3. Setup real-time listener on the Draft registration doc
+            if (pendingUnsubRef.current) {
+                pendingUnsubRef.current();
+                pendingUnsubRef.current = null;
+            }
+            pendingUnsubRef.current = db.collection('auctions').doc(id).collection('registrations').doc(registrationId).onSnapshot(docSnap => {
                 if (docSnap.exists) {
                     const data = docSnap.data();
                     if (data?.paymentStatus === 'PAID' || data?.status === 'APPROVED') {
-                        console.log("[Razorpay Sync] Registration updated to PAID via Webhook/Backend!");
                         localStorage.removeItem(`pending_reg_${id}`);
+                        setDraftNotice({ show: false, status: 'DISMISSED' });
+                        setPaymentVerifiedInfo({
+                            paymentId: data?.razorpayPaymentId || '',
+                            verifiedVia: data?.paymentVerifiedVia || 'CHECKOUT_CALLBACK',
+                            amount: data?.amountPaid || data?.finalFeePaid || finalFee,
+                        });
                         setSuccess(true);
                         setSubmitting(false);
                     }
@@ -1565,7 +1780,8 @@ const PlayerRegistration: React.FC = () => {
                 console.warn("[Razorpay Sync] Firestore listener warning:", err);
             });
 
-            // 4. Open Razorpay Checkout modal
+            // 4. Open Razorpay Checkout modal with both inline handler AND server redirect callback_url
+            const callbackUrl = `${window.location.origin}/api/razorpay-callback?auctionId=${encodeURIComponent(id)}&regId=${encodeURIComponent(registrationId)}`;
             const options: any = {
                 key: keyId || config?.razorpayKey || "",
                 amount: chargeAmount,
@@ -1573,6 +1789,7 @@ const PlayerRegistration: React.FC = () => {
                 name: auction?.title || "Tournament Registration",
                 description: `Player Enrollment Fee`,
                 image: config?.logoUrl || '',
+                callback_url: callbackUrl,
                 notes: {
                     auctionId: id,
                     registrationId: registrationId,
@@ -1586,10 +1803,13 @@ const PlayerRegistration: React.FC = () => {
                 },
                 theme: { color: (isClassicNeon || isNavyGolden) ? "#A6FF00" : "#fbbf24" },
                 handler: async (response: any) => {
-                    // Update registration in Firestore upon successful payment callback
+                    // Immediate checkout success callback (no webhook required)
                     try {
                         const updateData: any = {
                             paymentStatus: 'PAID',
+                            isDraft: false,
+                            paymentVerifiedVia: 'CHECKOUT_CALLBACK',
+                            lastPaymentError: '',
                             razorpayPaymentId: response.razorpay_payment_id || '',
                             amountPaid: finalFee,
                             paymentVerifiedAt: Date.now()
@@ -1630,7 +1850,7 @@ const PlayerRegistration: React.FC = () => {
                             }
                         }
 
-                        // Also attempt server-side verification in background if available
+                        // Verify payment signature and capture state on backend
                         try {
                             await fetch('/api/verify-payment', {
                                 method: 'POST',
@@ -1640,23 +1860,49 @@ const PlayerRegistration: React.FC = () => {
                                     registrationId,
                                     razorpayOrderId: response.razorpay_order_id,
                                     razorpayPaymentId: response.razorpay_payment_id,
-                                    razorpaySignature: response.razorpay_signature
+                                    razorpaySignature: response.razorpay_signature,
+                                    verifiedVia: 'CHECKOUT_CALLBACK',
                                 })
                             });
-                        } catch (e) {
+                        } catch {
                             // Non-blocking: client already verified and updated Firestore
                         }
                     } catch (updateErr) {
                         console.error("Firestore payment update error:", updateErr);
                     }
                     localStorage.removeItem(`pending_reg_${id}`);
+                    setDraftNotice({ show: false, status: 'DISMISSED' });
+                    setPaymentVerifiedInfo({
+                        paymentId: response.razorpay_payment_id || '',
+                        verifiedVia: 'CHECKOUT_CALLBACK',
+                        amount: finalFee,
+                    });
                     setSuccess(true);
                     setSubmitting(false);
                 },
                 modal: { 
-                    ondismiss: () => {
-                        console.log("Razorpay Checkout dismissed or app switched.");
+                    ondismiss: async () => {
+                        console.log("Razorpay Checkout dismissed — keeping registration as Draft.");
+                        try {
+                            const regRef = db.collection('auctions').doc(id).collection('registrations').doc(registrationId);
+                            const snap = await regRef.get();
+                            if (snap.exists && snap.data()?.paymentStatus !== 'PAID') {
+                                await regRef.update({
+                                    isDraft: true,
+                                    draftUpdatedAt: Date.now(),
+                                });
+                            }
+                        } catch {
+                            // non-blocking
+                        }
+                        setDraftNotice({
+                            show: true,
+                            status: 'DISMISSED',
+                            message: 'Payment was not completed. Your registration has been saved as a Draft for organizer review, or you can complete payment now.',
+                            regId: registrationId,
+                        });
                         setSubmitting(false);
+                        setTimeout(() => draftBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
                     } 
                 }
             };
@@ -1666,10 +1912,31 @@ const PlayerRegistration: React.FC = () => {
             }
 
             const rzp = new (window as any).Razorpay(options);
-            rzp.on('payment.failed', function (resp: any) {
+            rzp.on('payment.failed', async function (resp: any) {
+                const reason = resp.error?.description || 'Transaction cancelled or failed.';
                 console.warn("Payment failed callback:", resp.error);
-                alert(`Payment could not be completed: ${resp.error?.description || 'Transaction cancelled or failed.'}`);
+                try {
+                    const regRef = db.collection('auctions').doc(id).collection('registrations').doc(registrationId);
+                    const snap = await regRef.get();
+                    if (snap.exists && snap.data()?.paymentStatus !== 'PAID') {
+                        await regRef.update({
+                            isDraft: true,
+                            paymentStatus: 'FAILED',
+                            lastPaymentError: String(reason).slice(0, 200),
+                            draftUpdatedAt: Date.now(),
+                        });
+                    }
+                } catch {
+                    // non-blocking
+                }
+                setDraftNotice({
+                    show: true,
+                    status: 'FAILED',
+                    message: `${reason} Your form is saved as a Draft—click Complete Payment Now to retry.`,
+                    regId: registrationId,
+                });
                 setSubmitting(false);
+                setTimeout(() => draftBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
             });
             rzp.open();
         } catch (e: any) {
@@ -1913,12 +2180,15 @@ const PlayerRegistration: React.FC = () => {
     }
 
     const handleResetForAnotherPlayer = () => {
+        if (id) localStorage.removeItem(`pending_reg_${id}`);
         setFormData({
             fullName: '', playerType: '', gender: '', mobile: '', dob: '', battleOath: true,
             jerseyName: '', jerseyNumber: '', jerseySize: '', category: 'Standard', basePrice: ''
         });
         setProfilePic('');
         setPaymentScreenshot('');
+        setDraftNotice({ show: false, status: 'DISMISSED' });
+        setPaymentVerifiedInfo(null);
         setSuccess(false);
         setCurrentStep(0);
         setPlayerID('');
@@ -1986,10 +2256,20 @@ const PlayerRegistration: React.FC = () => {
                     </div>
                     
                     <h2 className={`text-3xl font-black uppercase tracking-tight mb-2 ${isClassicNeon ? 'text-white drop-shadow-[0_0_10px_rgba(166,255,0,0.3)]' : ''}`}>
-                        {isClassicNeon ? 'VERIFICATION GRANTED!' : isAdvaya ? 'Battle Enrolled!' : 'Registration Successful!'}
+                        {paymentVerifiedInfo
+                            ? 'Payment Received!'
+                            : isClassicNeon
+                            ? 'VERIFICATION GRANTED!'
+                            : isAdvaya
+                            ? 'Battle Enrolled!'
+                            : 'Registration Successful!'}
                     </h2>
                     <p className={`text-[10px] font-black uppercase tracking-[0.3em] mb-8 ${isClassicNeon ? 'text-[#A6FF00]' : isAdvaya ? 'text-amber-500/50' : 'text-gray-400'}`}>
-                        {isClassicNeon ? 'PLAYER IDENTITY AUTHENTICATED' : 'Registration Confirmed'}
+                        {paymentVerifiedInfo
+                            ? 'Payment Received & Registration Confirmed'
+                            : isClassicNeon
+                            ? 'PLAYER IDENTITY AUTHENTICATED'
+                            : 'Registration Confirmed'}
                     </p>
                     
                     <div className="flex flex-wrap justify-center gap-2 mb-8">
@@ -2005,12 +2285,29 @@ const PlayerRegistration: React.FC = () => {
                         )}
                     </div>
 
+                    {paymentVerifiedInfo && (
+                        <div className={`mb-6 px-5 py-4 rounded-2xl border flex items-center justify-between gap-3 text-left ${isClassicNeon ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-300' : isAdvaya ? 'bg-emerald-950/60 border-emerald-500/30 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
+                            <div className="flex items-center gap-3">
+                                <CheckCircle className="w-5 h-5 shrink-0 text-emerald-400" />
+                                <div>
+                                    <p className="text-[11px] font-black uppercase tracking-wider">Payment Received</p>
+                                    {paymentVerifiedInfo.paymentId && (
+                                        <p className="text-[10px] font-mono opacity-80">Ref: {paymentVerifiedInfo.paymentId}</p>
+                                    )}
+                                </div>
+                            </div>
+                            <span className="text-sm font-black tabular-nums">
+                                ₹{paymentVerifiedInfo.amount ?? finalFee}
+                            </span>
+                        </div>
+                    )}
+
                     <div className={`p-8 rounded-[2rem] mb-8 border-2 ${isClassicNeon ? 'bg-black/60 border-[#A6FF00]/10' : isAdvaya ? 'bg-black/40 border-amber-500/10' : 'bg-gray-50 border-gray-100'}`}>
                         <p className={`text-[10px] font-black uppercase tracking-widest ${isClassicNeon ? 'text-[#A6FF00]/60' : 'text-slate-500'} mb-2`}>
                             {isClassicNeon ? 'VERIFICATION STATUS' : isAdvaya ? 'Registry Status' : 'Registration Status'}
                         </p>
                         <p className={`text-2xl font-black uppercase tracking-tight leading-tight ${isAdvaya ? 'text-amber-500' : 'text-blue-600'}`}>
-                            {config?.customSuccessMessage || (isAdvaya ? 'BATTLE ENROLLED' : 'SUCCESSFUL')}
+                            {config?.customSuccessMessage || (paymentVerifiedInfo ? 'PAYMENT RECEIVED' : isAdvaya ? 'BATTLE ENROLLED' : 'SUCCESSFUL')}
                         </p>
                     </div>
 
@@ -2118,6 +2415,87 @@ const PlayerRegistration: React.FC = () => {
 
     const prevStep = () => {
         if (currentStep > 0) setCurrentStep(prev => prev - 1);
+    };
+
+    const renderDraftRecoveryBanner = () => {
+        if (reconcilingReturn) {
+            return (
+                <div className="max-w-4xl mx-auto mb-6 p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 shadow-lg flex items-center gap-4">
+                    <Loader2 className="w-6 h-6 animate-spin text-emerald-400 shrink-0" />
+                    <div>
+                        <p className="text-xs font-black uppercase tracking-wider">Confirming Razorpay Payment...</p>
+                        <p className="text-[11px] font-semibold opacity-80 mt-0.5">
+                            Please wait a moment while we verify your payment and issue your confirmation pass.
+                        </p>
+                    </div>
+                </div>
+            );
+        }
+        if (!draftNotice.show || isAdminMode) return null;
+
+        const isFailed = draftNotice.status === 'FAILED';
+        const isDarkSurface = isClassicNeon || isNavyGolden || isAdvaya;
+
+        return (
+            <div
+                ref={draftBannerRef}
+                className={`max-w-4xl mx-auto mb-6 p-5 rounded-2xl border shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    isDarkSurface
+                        ? isFailed
+                            ? 'bg-red-950/60 border-red-500/40 text-red-100'
+                            : 'bg-amber-950/50 border-amber-500/40 text-amber-100'
+                        : isFailed
+                        ? 'bg-red-50 border-red-200 text-red-900'
+                        : 'bg-amber-50 border-amber-200 text-amber-900'
+                }`}
+            >
+                <div className="flex items-start gap-3.5 text-left">
+                    <div className={`p-2.5 rounded-xl shrink-0 ${
+                        isFailed
+                            ? isDarkSurface ? 'bg-red-500/20 text-red-400' : 'bg-red-100 text-red-600'
+                            : isDarkSurface ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-100 text-amber-700'
+                    }`}>
+                        {isFailed ? <AlertTriangle className="w-5 h-5" /> : <FileText className="w-5 h-5" />}
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-black uppercase tracking-wider">
+                                {isFailed ? 'Draft Saved · Payment Failed' : 'Draft Saved · Payment Pending'}
+                            </span>
+                        </div>
+                        <p className="text-xs font-medium opacity-85 mt-1 leading-relaxed">
+                            {draftNotice.message}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => initiateRazorpayPayment()}
+                        className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all active:scale-95 whitespace-nowrap flex items-center gap-2 ${
+                            isClassicNeon || isNavyGolden
+                                ? 'bg-[#A6FF00] hover:bg-[#b8ff33] text-black'
+                                : 'bg-amber-500 hover:bg-amber-400 text-black'
+                        }`}
+                    >
+                        {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
+                        Complete Payment Now
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setDraftNotice({ show: false, status: 'DISMISSED' })}
+                        className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${
+                            isDarkSurface
+                                ? 'border-white/15 text-white/75 hover:bg-white/10'
+                                : 'border-gray-300 text-gray-700 hover:bg-white'
+                        }`}
+                    >
+                        Edit Details
+                    </button>
+                </div>
+            </div>
+        );
     };
 
     const renderAdminBanner = () => {
@@ -2491,6 +2869,7 @@ const PlayerRegistration: React.FC = () => {
 
                 <div className={`${isClassicNeon ? 'max-w-7xl' : 'max-w-4xl'} mx-auto relative z-10`}>
                     {renderAdminBanner()}
+                    {renderDraftRecoveryBanner()}
 
                     {/* Header & Progress */}
                     <div className="text-center mb-8 md:mb-12">
@@ -3461,6 +3840,7 @@ const PlayerRegistration: React.FC = () => {
             </div>
 
             {renderAdminBanner()}
+            {renderDraftRecoveryBanner()}
 
             <AnimatePresence>
                 {isAdvaya && showBattleEntrance && !battleStarted && (

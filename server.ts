@@ -14,6 +14,7 @@ import {
     handleWebhookPost,
     handleVerifyPayment,
     handleReconcilePayment,
+    handleRazorpayCallback,
     handleYoutubeChannelVideos,
 } from './lib/razorpayBackend';
 import {
@@ -66,6 +67,7 @@ app.post('/api/create-razorpay-order', (req: Request, res: Response) => handleCr
 app.get(webhookEndpoints, (req: Request, res: Response) => handleWebhookGet(req, res));
 app.post(webhookEndpoints, (req: Request, res: Response) => handleWebhookPost(req, res));
 app.post('/api/verify-payment', (req: Request, res: Response) => handleVerifyPayment(req, res));
+app.all('/api/razorpay-callback', (req: Request, res: Response) => handleRazorpayCallback(req, res));
 app.post(['/api/reconcile-payment', '/reconcile-payment'], (req: Request, res: Response) => handleReconcilePayment(req, res));
 app.get('/api/youtube-channel-videos', (req: Request, res: Response) => handleYoutubeChannelVideos(req, res));
 

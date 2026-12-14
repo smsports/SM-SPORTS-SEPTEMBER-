@@ -203,18 +203,22 @@ const AuctionManage: React.FC = () => {
                     const fee = data.amount || targetReg?.finalFeePaid || targetReg?.amountExpected || regConfig.fee || 0;
                     await db.collection('auctions').doc(id).collection('registrations').doc(regId).update({
                         paymentStatus: 'PAID',
+                        isDraft: false,
                         status: 'APPROVED',
                         razorpayPaymentId: data.paymentId || paymentId || '',
                         razorpayOrderId: data.orderId || orderId || '',
                         amountPaid: fee,
                         finalFeePaid: fee,
                         paymentMethod: data.method || 'RAZORPAY',
-                        paymentVerifiedAt: Date.now()
+                        paymentVerifiedAt: Date.now(),
+                        paymentVerifiedVia: 'ADMIN_RECONCILE',
+                        lastPaymentError: ''
                     });
                     if (targetReg) {
                         await handleApproveAndAdd({
                             ...targetReg,
                             paymentStatus: 'PAID',
+                            isDraft: false,
                             status: 'APPROVED',
                             razorpayPaymentId: data.paymentId || paymentId || ''
                         });
@@ -222,7 +226,7 @@ const AuctionManage: React.FC = () => {
                 } catch (clientSyncErr: any) {
                     console.warn("Client sync note:", clientSyncErr.message);
                 }
-                showNotification(`Payment verified on Razorpay (${data.paymentId || 'Captured'})! Status updated to PAID and approved to pool.`, "success");
+                showNotification(`Payment verified on Razorpay (${data.paymentId || 'Captured'})! Status updated to Payment Received and approved to pool.`, "success");
             } else {
                 showNotification(data.message || "No captured payment found on Razorpay for this order.", "error");
             }
@@ -231,22 +235,25 @@ const AuctionManage: React.FC = () => {
             const targetReg = registrations.find(r => r.id === regId);
             setConfirmAction({
                 title: "Mark as Paid & Approve Manually?",
-                message: `Server check reported: ${err.message}. If you have received this player's fee in your Razorpay/bank account, click Confirm to immediately mark their status as PAID and add them to the Player Pool.`,
+                message: `Server check reported: ${err.message}. If you have received this player's fee in your Razorpay/bank account, click Confirm to immediately mark their status as Payment Received and add them to the Player Pool.`,
                 onConfirm: async () => {
                     try {
                         const fee = targetReg?.finalFeePaid || targetReg?.amountExpected || regConfig.fee || 0;
                         await db.collection('auctions').doc(id).collection('registrations').doc(regId).update({
                             paymentStatus: 'PAID',
+                            isDraft: false,
                             status: 'APPROVED',
                             amountPaid: fee,
                             finalFeePaid: fee,
                             paymentVerifiedAt: Date.now(),
-                            verifiedManuallyByAdmin: true
+                            paymentVerifiedVia: 'ADMIN_MANUAL',
+                            verifiedManuallyByAdmin: true,
+                            lastPaymentError: ''
                         });
                         if (targetReg) {
-                            await handleApproveAndAdd({ ...targetReg, paymentStatus: 'PAID', status: 'APPROVED' });
+                            await handleApproveAndAdd({ ...targetReg, paymentStatus: 'PAID', isDraft: false, status: 'APPROVED' });
                         }
-                        showNotification("Player successfully marked as PAID and approved to Player Pool!", "success");
+                        showNotification("Player successfully marked as Payment Received and approved to Player Pool!", "success");
                     } catch (e: any) {
                         showNotification("Manual update failed: " + e.message, "error");
                     }
@@ -282,17 +289,20 @@ const AuctionManage: React.FC = () => {
                     try {
                         await db.collection('auctions').doc(id).collection('registrations').doc(item.registrationId).update({
                             paymentStatus: 'PAID',
+                            isDraft: false,
                             status: 'APPROVED',
                             razorpayPaymentId: item.paymentId,
                             razorpayOrderId: item.orderId,
                             amountPaid: item.amount,
                             finalFeePaid: item.amount,
                             paymentMethod: item.method || 'RAZORPAY',
-                            paymentVerifiedAt: Date.now()
+                            paymentVerifiedAt: Date.now(),
+                            paymentVerifiedVia: 'ADMIN_RECONCILE',
+                            lastPaymentError: ''
                         });
                         const regObj = registrations.find(r => r.id === item.registrationId);
                         if (regObj) {
-                            await handleApproveAndAdd({ ...regObj, paymentStatus: 'PAID', status: 'APPROVED' });
+                            await handleApproveAndAdd({ ...regObj, paymentStatus: 'PAID', isDraft: false, status: 'APPROVED' });
                         }
                     } catch (syncErr: any) {
                         console.warn("Bulk client sync note:", syncErr.message);
@@ -955,8 +965,8 @@ const AuctionManage: React.FC = () => {
     const handleApproveAndAdd = async (reg: RegisteredPlayer) => {
         if (!id) return;
         try {
-            // 1. Update registration status
-            await db.collection('auctions').doc(id).collection('registrations').doc(reg.id).update({ status: 'APPROVED' });
+            // 1. Update registration status and clear Draft state
+            await db.collection('auctions').doc(id).collection('registrations').doc(reg.id).update({ status: 'APPROVED', isDraft: false });
             
             // Check if already in pool (by registrationId, phone, or name)
             const existing = players.find(p =>
@@ -3877,12 +3887,12 @@ const AuctionManage: React.FC = () => {
                                                                     <Zap className="w-4 h-4" />
                                                                 </div>
                                                                 <div>
-                                                                    <span className="text-[11px] font-black text-emerald-300 uppercase tracking-wider block">Automatic Webhook Sync</span>
-                                                                    <span className="text-[9px] font-bold text-emerald-400/60 uppercase tracking-widest">Syncs even when players close UPI app or browser</span>
+                                                                    <span className="text-[11px] font-black text-emerald-300 uppercase tracking-wider block">Webhook Sync (Optional)</span>
+                                                                    <span className="text-[9px] font-bold text-emerald-400/70 uppercase tracking-widest">Payments confirm automatically on redirect return without any webhook setup</span>
                                                                 </div>
                                                             </div>
                                                             <span className="bg-emerald-500/20 text-emerald-300 text-[8px] font-black uppercase px-2.5 py-1 rounded-full border border-emerald-400/30">
-                                                                Zero Dropouts
+                                                                Optional
                                                             </span>
                                                         </div>
 
@@ -4781,6 +4791,9 @@ const AuctionManage: React.FC = () => {
                                     const roleToDisplay = approvedPlayer?.role || approvedPlayer?.speciality || reg.playerType;
                                     const categoryToDisplay = approvedPlayer?.category || 'Standard';
                                     const isRegSelected = selectedRegIds.includes(String(reg.id));
+                                    const isPaymentReceived = reg.paymentStatus === 'PAID' || reg.paymentStatus === 'COMPLETED';
+                                    const isDraftReg = !isPaymentReceived && Boolean(reg.isDraft || reg.paymentStatus === 'PENDING_PAYMENT' || reg.paymentStatus === 'FAILED');
+                                    const paidAmountDisplay = reg.amountPaid || reg.finalFeePaid || reg.amountExpected || 0;
 
                                     return (
                                         <div key={reg.id} className={`p-6 rounded-[1.5rem] border shadow-sm flex flex-col md:flex-row justify-between items-center gap-6 hover:shadow-md transition-all ${isRegSelected ? 'bg-blue-50/40 border-blue-400 ring-2 ring-blue-500/15' : 'bg-white border-gray-200'}`}>
@@ -4849,30 +4862,34 @@ const AuctionManage: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            {/* Payment Status Badges */}
-                                            {reg.paymentStatus === 'PAID' && (
-                                                <div className="px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center gap-1">
-                                                    <Check className="w-3 h-3" /> Paid ₹{reg.amountPaid || reg.finalFeePaid || reg.amountExpected || 0}
+                                            {/* Payment & Draft Status Badges */}
+                                            {isPaymentReceived && (
+                                                <div className="px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5 tabular-nums">
+                                                    <Check className="w-3 h-3 shrink-0" />
+                                                    <span>Payment Received{paidAmountDisplay ? ` · ₹${paidAmountDisplay}` : ''}</span>
                                                 </div>
                                             )}
-                                            {reg.paymentStatus === 'PENDING_PAYMENT' && (
-                                                <div className="px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-amber-50 text-amber-600 border border-amber-200 flex items-center gap-1">
-                                                    <Clock className="w-3 h-3" /> Payment Pending
-                                                </div>
-                                            )}
-                                            {reg.paymentStatus === 'FAILED' && (
-                                                <div className="px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-red-50 text-red-600 border border-red-200 flex items-center gap-1">
-                                                    <XCircle className="w-3 h-3" /> Payment Failed
+                                            {isDraftReg && (
+                                                <div
+                                                    className={`px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border flex items-center gap-1.5 ${
+                                                        reg.paymentStatus === 'FAILED'
+                                                            ? 'bg-red-50 text-red-700 border-red-200'
+                                                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                                                    }`}
+                                                    title={reg.lastPaymentError || 'Player submitted form details without completing payment'}
+                                                >
+                                                    <FileText className="w-3 h-3 shrink-0" />
+                                                    <span>{reg.paymentStatus === 'FAILED' ? 'Draft · Payment Failed' : 'Draft · Payment Pending'}</span>
                                                 </div>
                                             )}
                                             {(reg.paymentStatus === 'FREE' || reg.paymentStatus === 'ADMIN_EXEMPT') && (
                                                 <div className="px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-blue-50 text-blue-600 border border-blue-200 flex items-center gap-1">
-                                                    Free
+                                                    {reg.paymentStatus === 'ADMIN_EXEMPT' ? 'Admin Exempt' : 'Free'}
                                                 </div>
                                             )}
 
                                             {/* Individual Reconcile & Quick Mark Paid Buttons */}
-                                            {reg.paymentStatus !== 'PAID' && (
+                                            {!isPaymentReceived && reg.paymentStatus !== 'FREE' && reg.paymentStatus !== 'ADMIN_EXEMPT' && (
                                                 <div className="flex items-center gap-1.5">
                                                     <button
                                                         onClick={() => handleReconcilePayment(reg.id, reg.razorpayOrderId, reg.razorpayPaymentId)}
@@ -4887,18 +4904,21 @@ const AuctionManage: React.FC = () => {
                                                         onClick={() => {
                                                             const fee = reg.finalFeePaid || reg.amountExpected || regConfig.fee || 0;
                                                             setConfirmAction({
-                                                                title: "Mark Payment as Paid?",
-                                                                message: `Confirm that payment of ₹${fee} has been received for ${reg.fullName}? This will update their payment status to PAID and allow you to approve them.`,
+                                                                title: "Mark Payment as Received?",
+                                                                message: `Confirm that payment of ₹${fee} has been received for ${reg.fullName}? This will mark their status as Payment Received and clear the Draft badge.`,
                                                                 onConfirm: async () => {
                                                                     try {
                                                                         await db.collection('auctions').doc(id!).collection('registrations').doc(reg.id).update({
                                                                             paymentStatus: 'PAID',
+                                                                            isDraft: false,
                                                                             amountPaid: fee,
                                                                             finalFeePaid: fee,
                                                                             paymentVerifiedAt: Date.now(),
-                                                                            verifiedManuallyByAdmin: true
+                                                                            paymentVerifiedVia: 'ADMIN_MANUAL',
+                                                                            verifiedManuallyByAdmin: true,
+                                                                            lastPaymentError: ''
                                                                         });
-                                                                        showNotification(`Payment for ${reg.fullName} marked as PAID!`, "success");
+                                                                        showNotification(`Payment for ${reg.fullName} marked as Payment Received!`, "success");
                                                                     } catch (err: any) {
                                                                         showNotification("Update failed: " + err.message, "error");
                                                                     }
@@ -7074,11 +7094,34 @@ const AuctionManage: React.FC = () => {
 
                             {/* Right Column: Payment & Custom Fields */}
                             <div className="space-y-6">
-                                {selectedReg.paymentScreenshot && (
-                                    <div className="p-6 bg-gray-50 rounded-[2rem] border border-gray-100">
-                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Payment Verification</p>
+                                <div className="p-6 bg-gray-50 rounded-[2rem] border border-gray-100 space-y-3">
+                                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Payment Verification</p>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        {selectedReg.paymentStatus === 'PAID' || selectedReg.paymentStatus === 'COMPLETED' ? (
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                                                <Check className="w-3.5 h-3.5" />
+                                                Payment Received{(selectedReg.amountPaid || selectedReg.finalFeePaid || selectedReg.amountExpected) ? ` · ₹${selectedReg.amountPaid || selectedReg.finalFeePaid || selectedReg.amountExpected}` : ''}
+                                            </span>
+                                        ) : selectedReg.isDraft || selectedReg.paymentStatus === 'PENDING_PAYMENT' || selectedReg.paymentStatus === 'FAILED' ? (
+                                            <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${selectedReg.paymentStatus === 'FAILED' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                                                <FileText className="w-3.5 h-3.5" />
+                                                {selectedReg.paymentStatus === 'FAILED' ? 'Draft · Payment Failed' : 'Draft · Payment Pending'}
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-600 border border-blue-200">
+                                                {selectedReg.paymentStatus === 'ADMIN_EXEMPT' ? 'Admin Exempt' : 'Free'}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {selectedReg.lastPaymentError && selectedReg.paymentStatus !== 'PAID' && (
+                                        <p className="text-[10px] font-bold text-red-600">{selectedReg.lastPaymentError}</p>
+                                    )}
+                                    {selectedReg.razorpayPaymentId && (
+                                        <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest">ID: {selectedReg.razorpayPaymentId}</p>
+                                    )}
+                                    {selectedReg.paymentScreenshot && (
                                         <div 
-                                            className="relative group aspect-video rounded-2xl overflow-hidden border-2 border-gray-200 shadow-sm cursor-pointer"
+                                            className="relative group aspect-video rounded-2xl overflow-hidden border-2 border-gray-200 shadow-sm cursor-pointer mt-2"
                                             onClick={() => setOverlayImage({ url: selectedReg.paymentScreenshot, title: selectedReg.fullName, type: 'REGISTRATION', id: selectedReg.id, field: 'paymentScreenshot' })}
                                         >
                                             <MediaImage src={selectedReg.paymentScreenshot} className="w-full h-full object-cover" alt="Payment" referrerPolicy="no-referrer" />
@@ -7086,11 +7129,8 @@ const AuctionManage: React.FC = () => {
                                                 <Eye className="w-8 h-8 text-white" />
                                             </div>
                                         </div>
-                                        {selectedReg.razorpayPaymentId && (
-                                            <p className="mt-2 text-[10px] font-black text-blue-600 uppercase tracking-widest">ID: {selectedReg.razorpayPaymentId}</p>
-                                        )}
-                                    </div>
-                                )}
+                                    )}
+                                </div>
 
                                 <div className="p-6 bg-gray-50 rounded-[2rem] border border-gray-100">
                                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Attributes & Custom Fields</p>

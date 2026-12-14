@@ -126,8 +126,10 @@ export const RegistrationExportHub: React.FC<RegistrationExportHubProps> = ({
 
             const feePaid = reg.amountPaid || reg.finalFeePaid || reg.amountExpected || 0;
             const paymentLabel =
-                reg.paymentStatus === 'PAID'
-                    ? `PAID${feePaid ? ` (₹${feePaid})` : ''}`
+                reg.paymentStatus === 'PAID' || reg.paymentStatus === 'COMPLETED'
+                    ? `Payment Received${feePaid ? ` (₹${feePaid})` : ''}`
+                    : reg.isDraft || reg.paymentStatus === 'PENDING_PAYMENT' || reg.paymentStatus === 'FAILED'
+                    ? `Draft (${reg.paymentStatus === 'FAILED' ? 'Payment Failed' : 'Payment Pending'})`
                     : reg.paymentStatus || 'FREE';
 
             return {

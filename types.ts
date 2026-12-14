@@ -67,6 +67,10 @@ export interface RegisteredPlayer {
     amountExpected?: number;
     finalFeePaid?: number;
     paymentVerifiedAt?: number;
+    paymentVerifiedVia?: string;
+    isDraft?: boolean;
+    draftUpdatedAt?: number;
+    lastPaymentError?: string;
     status: 'PENDING' | 'APPROVED' | 'REJECTED';
     submittedAt: number;
     [key: string]: any; // For custom fields

@@ -382,6 +382,7 @@ export async function syncVerifiedPaymentToFirestore({
     paymentId,
     amountInPaise,
     method = 'UPI',
+    verifiedVia = 'SERVER_SYNC',
 }: {
     auctionId: string;
     registrationId?: string;
@@ -389,6 +390,7 @@ export async function syncVerifiedPaymentToFirestore({
     paymentId: string;
     amountInPaise: number;
     method?: string;
+    verifiedVia?: string;
 }) {
     console.log(`[Syncing Payment] Auction: ${auctionId}, Reg: ${registrationId}, Order: ${orderId}, Payment: ${paymentId}`);
     const db = getAdminDb();
@@ -431,6 +433,13 @@ export async function syncVerifiedPaymentToFirestore({
         }
 
         if (regData.paymentStatus === 'PAID') {
+            if (regData.isDraft) {
+                await targetRegRef.update({
+                    isDraft: false,
+                    paymentVerifiedVia: regData.paymentVerifiedVia || verifiedVia,
+                    updatedAt: FieldValue.serverTimestamp(),
+                }).catch(() => {});
+            }
             console.log(`[Syncing Payment] Registration ${targetRegRef.id} is ALREADY marked as PAID.`);
             return {
                 updated: false,
@@ -456,10 +465,13 @@ export async function syncVerifiedPaymentToFirestore({
 
         const updatePayload: any = {
             paymentStatus: 'PAID',
+            isDraft: false,
             razorpayPaymentId: paymentId,
             paymentMethod: method,
             amountPaid: amountInPaise / 100,
             paymentVerifiedAt: Date.now(),
+            paymentVerifiedVia: verifiedVia,
+            lastPaymentError: '',
             updatedAt: FieldValue.serverTimestamp(),
         };
 
@@ -472,7 +484,7 @@ export async function syncVerifiedPaymentToFirestore({
         }
 
         await targetRegRef.update(updatePayload);
-        console.log(`[Syncing Payment] Registration ${targetRegRef.id} status updated to PAID.`);
+        console.log(`[Syncing Payment] Registration ${targetRegRef.id} status updated to PAID (Draft cleared).`);
 
         if (isAutoApprove && regData.fullName) {
             try {
@@ -566,7 +578,7 @@ export async function handleCreateRazorpayOrder(req: any, res: any) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
     try {
-        const { auctionId, registrationData } = req.body || {};
+        const { auctionId, registrationData, existingRegistrationId } = req.body || {};
         if (!auctionId || !registrationData) {
             return res.status(400).json({ error: 'Missing auctionId or registrationData' });
         }
@@ -625,22 +637,55 @@ export async function handleCreateRazorpayOrder(req: any, res: any) {
         }
 
         const { client, config } = await getRazorpayClient(auctionId);
-        const generatedID = registrationData.playerID || `WAR-${Math.floor(1000 + Math.random() * 9000)}`;
 
-        const regRef = db.collection('auctions').doc(auctionId).collection('registrations').doc();
+        let regRef = db.collection('auctions').doc(auctionId).collection('registrations').doc();
+        let reusedExistingDraft = false;
+        let existingPlayerId: string | undefined;
+
+        const safeExistingId =
+            typeof existingRegistrationId === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(existingRegistrationId.trim())
+                ? existingRegistrationId.trim()
+                : '';
+
+        if (safeExistingId) {
+            let existingData: any = null;
+            try {
+                const existingDoc = await db.collection('auctions').doc(auctionId).collection('registrations').doc(safeExistingId).get();
+                if (existingDoc.exists) existingData = existingDoc.data();
+            } catch {
+                existingData = await fetchRegistrationDocViaRest(auctionId, safeExistingId);
+            }
+
+            if (existingData && existingData.paymentStatus !== 'PAID' && existingData.status !== 'APPROVED') {
+                regRef = db.collection('auctions').doc(auctionId).collection('registrations').doc(safeExistingId);
+                reusedExistingDraft = true;
+                if (existingData.playerID) existingPlayerId = existingData.playerID;
+            }
+        }
+
+        const generatedID = existingPlayerId || registrationData.playerID || `WAR-${Math.floor(1000 + Math.random() * 9000)}`;
+        const now = Date.now();
+
         const pendingSubmission: any = {
             ...registrationData,
             id: regRef.id,
             playerID: generatedID,
+            isDraft: true,
+            draftUpdatedAt: now,
             paymentStatus: 'PENDING_PAYMENT',
             status: 'PENDING',
             amountExpected: finalFee,
             finalFeePaid: finalFee,
             currency: 'INR',
             paymentMethod: 'RAZORPAY',
-            submittedAt: Date.now(),
-            createdAt: FieldValue.serverTimestamp(),
+            lastPaymentError: '',
+            submittedAt: registrationData.submittedAt || now,
         };
+        if (!reusedExistingDraft) {
+            pendingSubmission.createdAt = FieldValue.serverTimestamp();
+        } else {
+            pendingSubmission.updatedAt = FieldValue.serverTimestamp();
+        }
 
         const amountInPaise = Math.max(100, Math.round(Number(finalFee) * 100));
         const cleanReceipt = `reg_${regRef.id}`.replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 40);
@@ -663,10 +708,10 @@ export async function handleCreateRazorpayOrder(req: any, res: any) {
         pendingSubmission.razorpayOrderId = order.id;
         let persistedToFirestore = false;
         try {
-            await regRef.set(pendingSubmission);
+            await regRef.set(pendingSubmission, { merge: reusedExistingDraft });
             persistedToFirestore = true;
         } catch (setErr) {
-            console.warn('[Create Order] Admin SDK could not set pending reg (client fallback active):', setErr);
+            console.warn('[Create Order] Admin SDK could not set pending draft reg (client fallback active):', setErr);
         }
 
         return res.status(200).json({
@@ -677,6 +722,7 @@ export async function handleCreateRazorpayOrder(req: any, res: any) {
             keyId: config.keyId,
             registrationId: regRef.id,
             playerID: generatedID,
+            reusedDraft: reusedExistingDraft,
             persistedToFirestore,
         });
     } catch (error: any) {
@@ -928,7 +974,7 @@ export async function handleVerifyPayment(req: any, res: any) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
     try {
-        const { auctionId, registrationId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body || {};
+        const { auctionId, registrationId, razorpayOrderId, razorpayPaymentId, razorpaySignature, verifiedVia } = req.body || {};
 
         if (!auctionId || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
             return res.status(400).json({ error: 'Missing payment verification details' });
@@ -952,6 +998,9 @@ export async function handleVerifyPayment(req: any, res: any) {
             return res.status(400).json({ error: `Payment is not in captured state. Current state: ${payment.status}` });
         }
 
+        const allowedSources = ['CHECKOUT_CALLBACK', 'REDIRECT_CALLBACK', 'RETURN_RECONCILE'];
+        const safeVerifiedVia = allowedSources.includes(verifiedVia) ? verifiedVia : 'CHECKOUT_CALLBACK';
+
         const syncResult = await syncVerifiedPaymentToFirestore({
             auctionId,
             registrationId,
@@ -959,6 +1008,7 @@ export async function handleVerifyPayment(req: any, res: any) {
             paymentId: razorpayPaymentId,
             amountInPaise: Number(payment.amount),
             method: payment.method || 'UPI',
+            verifiedVia: safeVerifiedVia,
         });
 
         return res.status(200).json({
@@ -968,6 +1018,7 @@ export async function handleVerifyPayment(req: any, res: any) {
             amount: Number(payment.amount) / 100,
             status: payment.status,
             method: payment.method || 'UPI',
+            verifiedVia: safeVerifiedVia,
             ...syncResult,
         });
     } catch (error: any) {
@@ -975,6 +1026,128 @@ export async function handleVerifyPayment(req: any, res: any) {
         console.warn('[Verify Payment Warning]:', errorDesc);
         return res.status(400).json({ error: errorDesc || 'Payment verification failed' });
     }
+}
+
+export async function handleRazorpayCallback(req: any, res: any) {
+    setCorsHeaders(res);
+    if (req.method === 'OPTIONS') return res.status(204).end();
+
+    const redirectTo = (location: string) => {
+        if (typeof res.redirect === 'function') {
+            return res.redirect(302, location);
+        }
+        res.statusCode = 302;
+        res.setHeader('Location', location);
+        return res.end();
+    };
+
+    const sanitizeId = (val: any) => {
+        const str = typeof val === 'string' ? val.trim() : '';
+        return /^[a-zA-Z0-9_-]{1,80}$/.test(str) ? str : '';
+    };
+
+    const rawAuctionId = req.query?.auctionId ?? req.body?.auctionId;
+    const rawRegId = req.query?.regId ?? req.body?.regId ?? req.query?.registrationId ?? req.body?.registrationId;
+    let safeAuctionId = sanitizeId(rawAuctionId);
+    let safeRegId = sanitizeId(rawRegId);
+
+    const paymentId = String(req.body?.razorpay_payment_id ?? req.query?.razorpay_payment_id ?? '').trim();
+    const orderId = String(req.body?.razorpay_order_id ?? req.query?.razorpay_order_id ?? '').trim();
+    const signature = String(req.body?.razorpay_signature ?? req.query?.razorpay_signature ?? '').trim();
+
+    const errDesc = String(
+        req.body?.error?.description ??
+        req.body?.['error[description]'] ??
+        req.query?.['error[description]'] ??
+        req.body?.error?.reason ??
+        req.body?.['error[reason]'] ??
+        ''
+    ).trim();
+
+    if (!safeAuctionId && orderId) {
+        try {
+            const matched = await findAuctionAndRegByOrderId(orderId);
+            if (matched) {
+                safeAuctionId = sanitizeId(matched.auctionId);
+                if (!safeRegId) safeRegId = sanitizeId(matched.registrationId);
+            }
+        } catch {
+            // ignore lookup error
+        }
+    }
+
+    if (!safeAuctionId) {
+        return redirectTo('/#/');
+    }
+
+    const baseRegPath = `/#/auction/${encodeURIComponent(safeAuctionId)}/register`;
+
+    if (paymentId && orderId && signature) {
+        try {
+            const { config, client } = await getRazorpayClient(safeAuctionId);
+            const expectedSign = crypto
+                .createHmac('sha256', config.keySecret)
+                .update(`${orderId}|${paymentId}`)
+                .digest('hex');
+
+            const sigBuf = Buffer.from(signature.toLowerCase(), 'utf8');
+            const expBuf = Buffer.from(expectedSign.toLowerCase(), 'utf8');
+            const isValidSig = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+
+            if (isValidSig) {
+                const payment = await client.payments.fetch(paymentId);
+                if (payment && payment.status === 'captured') {
+                    const syncResult = await syncVerifiedPaymentToFirestore({
+                        auctionId: safeAuctionId,
+                        registrationId: safeRegId || undefined,
+                        orderId,
+                        paymentId,
+                        amountInPaise: Number(payment.amount),
+                        method: payment.method || 'UPI',
+                        verifiedVia: 'REDIRECT_CALLBACK',
+                    });
+
+                    const finalRegId = sanitizeId(syncResult.registrationId) || safeRegId;
+                    const qs = new URLSearchParams({
+                        ...(finalRegId ? { regId: finalRegId } : {}),
+                        payment: 'received',
+                        paymentId,
+                        orderId,
+                    });
+                    return redirectTo(`${baseRegPath}?${qs.toString()}`);
+                }
+            }
+        } catch (cbErr: any) {
+            console.warn('[Razorpay Callback] Verification fallback to draft:', getRazorpayErrorMessage(cbErr));
+        }
+    }
+
+    // Payment was cancelled, failed, or not yet captured — keep as Draft and return user cleanly
+    if (safeRegId) {
+        try {
+            const db = getAdminDb();
+            const regRef = db.collection('auctions').doc(safeAuctionId).collection('registrations').doc(safeRegId);
+            const snap = await regRef.get();
+            if (snap.exists && snap.data()?.paymentStatus !== 'PAID') {
+                await regRef.update({
+                    isDraft: true,
+                    draftUpdatedAt: Date.now(),
+                    paymentStatus: errDesc ? 'FAILED' : 'PENDING_PAYMENT',
+                    ...(errDesc ? { lastPaymentError: errDesc.slice(0, 200) } : {}),
+                    updatedAt: FieldValue.serverTimestamp(),
+                });
+            }
+        } catch {
+            // Non-blocking if Admin SDK credentials are unavailable
+        }
+    }
+
+    const draftQs = new URLSearchParams({
+        ...(safeRegId ? { regId: safeRegId } : {}),
+        payment: 'draft',
+        ...(errDesc ? { reason: errDesc.slice(0, 120) } : {}),
+    });
+    return redirectTo(`${baseRegPath}?${draftQs.toString()}`);
 }
 
 export async function handleReconcilePayment(req: any, res: any) {
@@ -1054,6 +1227,7 @@ export async function handleReconcilePayment(req: any, res: any) {
                 paymentId: capturedPayment.id,
                 amountInPaise: Number(capturedPayment.amount),
                 method: capturedPayment.method || 'UPI',
+                verifiedVia: 'RETURN_RECONCILE',
             });
 
             return res.status(200).json({
@@ -1071,14 +1245,14 @@ export async function handleReconcilePayment(req: any, res: any) {
         let pendingList: any[] = [];
         const allRegistrations = await fetchAllRegistrationsViaRest(auctionId);
         if (allRegistrations.length > 0) {
-            pendingList = allRegistrations.filter((r) => r.paymentStatus === 'PENDING_PAYMENT');
+            pendingList = allRegistrations.filter((r) => r.paymentStatus === 'PENDING_PAYMENT' || r.paymentStatus === 'FAILED');
         } else {
             try {
                 const pendingSnap = await db
                     .collection('auctions')
                     .doc(auctionId)
                     .collection('registrations')
-                    .where('paymentStatus', '==', 'PENDING_PAYMENT')
+                    .where('paymentStatus', 'in', ['PENDING_PAYMENT', 'FAILED'])
                     .get();
                 pendingList = pendingSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
             } catch (err: any) {
@@ -1105,6 +1279,7 @@ export async function handleReconcilePayment(req: any, res: any) {
                         paymentId: captured.id,
                         amountInPaise: Number(captured.amount),
                         method: captured.method || 'UPI',
+                        verifiedVia: 'ADMIN_RECONCILE',
                     });
                     const item = {
                         registrationId: reg.id,
