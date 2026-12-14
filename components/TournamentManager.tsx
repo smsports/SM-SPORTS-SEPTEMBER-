@@ -5,6 +5,7 @@ import { useAuction } from '../hooks/useAuction';
 import { Plus, Trash2, Edit, Save, X, ChevronRight, ChevronDown, Users, UserPlus, Upload, Trophy } from 'lucide-react';
 import firebase from 'firebase/compat/app';
 import { compressImage } from '../utils';
+import { MediaImage } from './MediaImage';
 
 const TournamentManager: React.FC = () => {
     const { userProfile } = useAuction();
@@ -197,7 +198,7 @@ const TournamentManager: React.FC = () => {
                                     onClick={() => setActiveTeamId(activeTeamId === String(team.id) ? null : String(team.id))}
                                  >
                                      <div className="flex items-center gap-3">
-                                         {team.logoUrl ? <img src={team.logoUrl} className="w-8 h-8 rounded-full object-contain"/> : <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center font-bold">{team.name.charAt(0)}</div>}
+                                         {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-8 h-8 rounded-full object-contain"/> : <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center font-bold">{team.name.charAt(0)}</div>}
                                          <span className="font-bold text-gray-800">{team.name}</span>
                                          <span className="text-xs bg-gray-200 px-2 py-0.5 rounded-full text-gray-600">{team.players?.length || 0} Players</span>
                                      </div>
@@ -215,7 +216,7 @@ const TournamentManager: React.FC = () => {
                                              {team.players?.map(p => (
                                                  <div key={p.id} className="flex justify-between items-center text-sm p-2 border rounded hover:bg-gray-50">
                                                      <div className="flex items-center gap-2">
-                                                         {p.photoUrl && <img src={p.photoUrl} className="w-6 h-6 rounded-full object-cover"/>}
+                                                         {p.photoUrl && <MediaImage src={p.photoUrl} className="w-6 h-6 rounded-full object-cover"/>}
                                                          <span className="text-gray-900">{p.name} <span className="text-xs text-gray-400">({p.role})</span></span>
                                                      </div>
                                                      <div className="flex gap-1">
@@ -257,7 +258,7 @@ const TournamentManager: React.FC = () => {
                                 <div>
                                     <label className="block text-xs font-bold text-gray-500 mb-1">Image</label>
                                     <div onClick={() => fileInputRef.current?.click()} className="border border-dashed rounded p-3 text-center cursor-pointer hover:bg-gray-50">
-                                        {previewImage ? <img src={previewImage} className="h-16 mx-auto object-contain"/> : <div className="text-gray-400 text-xs"><Upload className="w-4 h-4 mx-auto mb-1"/>Upload</div>}
+                                        {previewImage ? <MediaImage src={previewImage} className="h-16 mx-auto object-contain"/> : <div className="text-gray-400 text-xs"><Upload className="w-4 h-4 mx-auto mb-1"/>Upload</div>}
                                     </div>
                                     <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
                                 </div>

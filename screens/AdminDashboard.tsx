@@ -8,6 +8,7 @@ import { db } from '../firebase';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 import { AuctionSetup, UserPlan, UserRole, PromoCode, SystemPopup } from '../types';
+import { MediaImage } from '../components/MediaImage';
 
 const AdminDashboard: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
@@ -524,7 +525,7 @@ const AdminDashboard: React.FC = () => {
                         <div className="flex items-center gap-6 relative z-10">
                             <div className={`w-20 h-20 rounded-3xl flex items-center justify-center overflow-hidden border-2 shadow-2xl transition-transform group-hover:scale-105 ${isDark ? 'bg-primary border-zinc-800' : 'bg-white border-white'}`}>
                                 {auction.logoUrl ? (
-                                    <img src={auction.logoUrl} alt={auction.title} className="w-full h-full object-contain p-2" referrerPolicy="no-referrer" />
+                                    <MediaImage src={auction.logoUrl} alt={auction.title} className="w-full h-full object-contain p-2" referrerPolicy="no-referrer" />
                                 ) : (
                                     <Gavel className={`w-8 h-8 ${isDark ? 'text-zinc-800' : 'text-gray-200'}`} />
                                 )}
@@ -882,7 +883,7 @@ const AdminDashboard: React.FC = () => {
                   </div>
                   <div className="p-10 space-y-8">
                       {currentPopup.showImage && currentPopup.imageUrl && (
-                          <div className={`rounded-3xl overflow-hidden border shadow-lg ${isDark ? 'border-amber-500/20' : 'border-gray-100'}`}><img src={currentPopup.imageUrl} referrerPolicy="no-referrer" className="w-full h-auto" /></div>
+                          <div className={`rounded-3xl overflow-hidden border shadow-lg ${isDark ? 'border-amber-500/20' : 'border-gray-100'}`}><MediaImage src={currentPopup.imageUrl} referrerPolicy="no-referrer" className="w-full h-auto" /></div>
                       )}
                       {currentPopup.showText && (
                           <p className={`${isDark ? 'text-gray-300' : 'text-gray-600'} font-medium leading-relaxed`}>{currentPopup.message}</p>
@@ -900,7 +901,7 @@ const AdminDashboard: React.FC = () => {
         <div className="w-full max-w-7xl 2xl:max-w-[1700px] mx-auto px-3 sm:px-6 lg:px-8 py-3.5 flex justify-between items-center flex-wrap gap-3">
             <div className="flex items-center gap-4">
                 <div className={`w-10 h-10 rounded-xl border-2 p-1.5 shadow flex items-center justify-center overflow-hidden ${isDark ? 'bg-black border-amber-500' : 'bg-black border-blue-500'}`}>
-                    {state.systemLogoUrl ? <img src={state.systemLogoUrl} referrerPolicy="no-referrer" className="max-w-full max-h-full object-contain" alt="SM Sports" /> : <Trophy className={`w-full h-full ${isDark ? 'text-amber-500' : 'text-blue-500'}`} />}
+                    {state.systemLogoUrl ? <MediaImage src={state.systemLogoUrl} referrerPolicy="no-referrer" className="max-w-full max-h-full object-contain" alt="SM Sports" /> : <Trophy className={`w-full h-full ${isDark ? 'text-amber-500' : 'text-blue-500'}`} />}
                 </div>
                 <div>
                     <h1 className={`text-lg font-black tracking-tighter uppercase leading-none ${isDark ? 'advaya-text' : 'text-gray-800'}`}>Control Center</h1>

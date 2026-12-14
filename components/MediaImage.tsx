@@ -84,7 +84,8 @@ export async function resolveMediaAssetFromFirestore(assetId: string): Promise<s
             if (!b64) return null;
 
             // Decode base64 into binary Uint8Array -> Blob -> ObjectURL (preserves 100% original bytes)
-            const binaryString = atob(b64);
+            const cleanB64 = b64.replace(/\s+/g, '');
+            const binaryString = atob(cleanB64);
             const len = binaryString.length;
             const bytes = new Uint8Array(len);
             for (let i = 0; i < len; i++) {
@@ -104,6 +105,34 @@ export async function resolveMediaAssetFromFirestore(assetId: string): Promise<s
 
     pendingResolutions.set(assetId, task);
     return task;
+}
+
+/**
+ * Resolves a media URL (/api/media/*, /uploads/*, media-asset://*) to a browser-usable
+ * URL (checks HTTP endpoint first for relative /api/media paths, then falls back to Firestore).
+ */
+export async function resolveMediaSrc(src?: string | null): Promise<string> {
+    if (!src || typeof src !== 'string') return '';
+    const assetId = extractMediaAssetId(src);
+    if (!assetId) return src;
+
+    const cached = resolvedMediaCache.get(assetId);
+    if (cached) return cached;
+
+    if (!src.startsWith('media-asset://')) {
+        try {
+            const resp = await fetch(src, { method: 'HEAD' });
+            if (resp.ok) {
+                const ct = resp.headers.get('content-type') || '';
+                if (!ct.includes('text/html')) {
+                    return src;
+                }
+            }
+        } catch (_) {}
+    }
+
+    const fromFirestore = await resolveMediaAssetFromFirestore(assetId);
+    return fromFirestore || src;
 }
 
 interface MediaImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {

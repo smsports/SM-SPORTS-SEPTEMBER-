@@ -8,6 +8,7 @@ import { ArrowLeft, Plus, Calendar, Play, Monitor, Trash2, Loader2, Trophy, Laye
 import { useAuction } from '../hooks/useAuction';
 import TournamentManager from '../components/TournamentManager';
 import { compressImage } from '../utils';
+import { MediaImage } from '../components/MediaImage';
 
 const ScoringDashboard: React.FC = () => {
     const navigate = useNavigate();
@@ -256,7 +257,7 @@ const ScoringDashboard: React.FC = () => {
                                     className="border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center p-4 cursor-pointer hover:bg-gray-50 min-h-[160px] relative overflow-hidden"
                                 >
                                     {assetPreview ? (
-                                        <img src={assetPreview} className="max-h-full object-contain" />
+                                        <MediaImage src={assetPreview} className="max-h-full object-contain" />
                                     ) : (
                                         <>
                                             <Upload className="w-10 h-10 text-gray-300 mb-2"/>
@@ -273,7 +274,7 @@ const ScoringDashboard: React.FC = () => {
                             {assets.map(asset => (
                                 <div key={asset.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden group relative">
                                     <div className="aspect-video bg-gray-100 flex items-center justify-center overflow-hidden">
-                                        <img src={asset.url} className="max-h-full transition-transform group-hover:scale-110" />
+                                        <MediaImage src={asset.url} className="max-h-full transition-transform group-hover:scale-110" />
                                     </div>
                                     <div className="p-3">
                                         <p className="font-bold text-sm truncate text-gray-700">{asset.name}</p>

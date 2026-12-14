@@ -11,6 +11,7 @@ import { SpinWheelBroadcastOverlay } from '../components/SpinWheelBroadcastOverl
 import CategoryDraftBoard from '../components/DraftBoard/CategoryDraftBoard';
 import { getDraftTheme } from '../utils/draftThemes';
 import { playSoldSound, playUnsoldSoundTrack, mergeCustomAudioConfig } from '../utils/draftAudio';
+import { MediaImage } from '../components/MediaImage';
 
 interface DisplayState {
     player: Player | null;
@@ -280,7 +281,7 @@ const ProjectorScreen: React.FC = () => {
                         animate={{ x: 0, opacity: 1 }}
                         className="bg-transparent h-24 flex items-center justify-center"
                     >
-                        <img src={smLogo} className="h-20 w-auto object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]" referrerPolicy="no-referrer" alt="SM Sports Logo" />
+                        <MediaImage src={smLogo} className="h-20 w-auto object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]" referrerPolicy="no-referrer" alt="SM Sports Logo" />
                     </motion.div>
                 </div>
                 
@@ -293,7 +294,7 @@ const ProjectorScreen: React.FC = () => {
                                 animate={{ scale: 1, opacity: 1 }}
                                 className="bg-white p-2 rounded-xl shadow-2xl h-16 w-16 flex items-center justify-center border-2 border-blue-900"
                             >
-                                <img src={tournamentLogo} className="h-full w-full object-contain" referrerPolicy="no-referrer" alt="Tournament Logo" />
+                                <MediaImage src={tournamentLogo} className="h-full w-full object-contain" referrerPolicy="no-referrer" alt="Tournament Logo" />
                             </motion.div>
                         )}
                         <h1 className="text-6xl lg:text-7xl font-black uppercase tracking-tighter golden-text glow-text-gold italic drop-shadow-[0_0_30px_rgba(234,179,8,0.4)]">
@@ -306,7 +307,7 @@ const ProjectorScreen: React.FC = () => {
                 <div className="w-1/4 flex justify-end py-4">
                     {state.sponsorConfig?.showOnProjector && state.sponsors.length > 0 ? (
                         <div className="h-20 bg-white/95 backdrop-blur rounded-2xl shadow-2xl p-2 flex items-center justify-center border-4 border-blue-900 min-w-40">
-                            <img 
+                            <MediaImage 
                               src={state.sponsors[currentSponsorIndex]?.imageUrl} 
                               className="max-h-full max-w-full object-contain" 
                               alt="Sponsor" 
@@ -350,7 +351,7 @@ const ProjectorScreen: React.FC = () => {
                 <div className="w-1/4 flex justify-end relative z-10 h-full py-4">
                     {state.sponsors.length > 0 && (
                         <div className="h-full aspect-video bg-white/10 backdrop-blur-xl rounded-2xl border-2 border-yellow-500/20 p-2 flex items-center justify-center overflow-hidden shadow-2xl">
-                            <img src={state.sponsors[currentSponsorIndex]?.imageUrl} className="max-h-full max-w-full object-contain" alt="Sponsor" />
+                            <MediaImage src={state.sponsors[currentSponsorIndex]?.imageUrl} className="max-h-full max-w-full object-contain" alt="Sponsor" />
                         </div>
                     )}
                 </div>
@@ -368,7 +369,7 @@ const ProjectorScreen: React.FC = () => {
                {state.systemLogoUrl ? (
                   <div className="relative group">
                       <div className="absolute inset-0 bg-white/20 blur-xl rounded-full opacity-50 group-hover:opacity-100 transition-opacity"></div>
-                      <img src={state.systemLogoUrl} className="h-20 w-auto object-contain drop-shadow-2xl relative z-10" alt="Left Logo" />
+                      <MediaImage src={state.systemLogoUrl} className="h-20 w-auto object-contain drop-shadow-2xl relative z-10" alt="Left Logo" />
                   </div>
               ) : (
                   <div className="flex items-center gap-4 bg-gradient-to-br from-black/80 to-slate-900/80 backdrop-blur-xl px-8 py-3 rounded-2xl border border-white/10 shadow-2xl skew-x-[-12deg]">
@@ -400,7 +401,7 @@ const ProjectorScreen: React.FC = () => {
           <div className="w-1/4 flex justify-end relative z-10 h-full py-4">
               {state.sponsorConfig?.showOnProjector && state.sponsors.length > 0 ? (
                   <div className="h-full aspect-video bg-white/90 backdrop-blur rounded-2xl shadow-2xl p-2.5 flex items-center justify-center overflow-hidden border-2 border-white/20 group hover:scale-105 transition-transform duration-500">
-                      <img 
+                      <MediaImage 
                         src={state.sponsors[currentSponsorIndex]?.imageUrl} 
                         className="max-h-full max-w-full object-contain transition-opacity duration-700 hover:scale-110" 
                         alt="Sponsor" 
@@ -482,7 +483,7 @@ const ProjectorScreen: React.FC = () => {
                               <div className="relative group">
                                   <div className="absolute inset-[-10px] bg-blue-500 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
                                   {team.logoUrl ? (
-                                      <img src={team.logoUrl} className="w-48 h-48 rounded-[2rem] bg-white p-3 object-contain relative z-10 shadow-2xl border-2 border-white/20" />
+                                      <MediaImage src={team.logoUrl} className="w-48 h-48 rounded-[2rem] bg-white p-3 object-contain relative z-10 shadow-2xl border-2 border-white/20" />
                                   ) : (
                                       <div className="w-48 h-48 rounded-[2rem] bg-blue-600 flex items-center justify-center text-8xl font-black relative z-10 border-4 border-white/20 shadow-2xl italic tracking-tighter">
                                           {team.name.charAt(0)}
@@ -590,7 +591,7 @@ const ProjectorScreen: React.FC = () => {
                                   isIpl ? 'bg-blue-950/80 border-blue-400/50 shadow-[0_0_20px_rgba(59,130,246,0.5)]' : 'bg-slate-900 border-yellow-500/50 shadow-lg'
                               }`}>
                                   {state.auctionLogoUrl || state.systemLogoUrl ? (
-                                      <img src={state.auctionLogoUrl || state.systemLogoUrl} className="max-h-full max-w-full object-contain" referrerPolicy="no-referrer" />
+                                      <MediaImage src={state.auctionLogoUrl || state.systemLogoUrl} className="max-h-full max-w-full object-contain" referrerPolicy="no-referrer" />
                                   ) : (
                                       <Trophy className={`w-8 h-8 ${isIpl ? 'text-yellow-400' : 'text-amber-400'}`} />
                                   )}
@@ -658,7 +659,7 @@ const ProjectorScreen: React.FC = () => {
                                           {/* Team Logo */}
                                           <div className={`${logoSize} rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-lg border-2 border-white/40 overflow-hidden`}>
                                               {team.logoUrl ? (
-                                                  <img src={team.logoUrl} alt={team.name} className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" />
+                                                  <MediaImage src={team.logoUrl} alt={team.name} className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" />
                                               ) : (
                                                   <span className="font-black text-slate-900 text-xl lg:text-2xl">{team.name.charAt(0)}</span>
                                               )}
@@ -750,7 +751,7 @@ const ProjectorScreen: React.FC = () => {
                                   <div className="flex items-center gap-10">
                                       <div className="relative">
                                           <div className="absolute inset-[-8px] bg-yellow-500 blur-2xl opacity-0 group-hover:opacity-30 transition-opacity"></div>
-                                          <img src={p.photoUrl} className="w-40 h-40 rounded-[2.5rem] object-cover border-4 border-slate-700 shadow-2xl relative z-10 p-1" alt={p.name} />
+                                          <MediaImage src={p.photoUrl} className="w-40 h-40 rounded-[2.5rem] object-cover border-4 border-slate-700 shadow-2xl relative z-10 p-1" alt={p.name} />
                                       </div>
                                       <div>
                                           <h2 className="text-5xl font-black text-white uppercase italic tracking-tighter mb-4 group-hover:text-yellow-400 transition-colors leading-none">{p.name}</h2>
@@ -767,7 +768,7 @@ const ProjectorScreen: React.FC = () => {
                                       <p className="text-[10px] text-slate-500 uppercase font-black tracking-[0.4em] mb-4 font-mono">Acquired By</p>
                                       <div className="flex items-center gap-5 justify-end">
                                           <p className="text-4xl font-black text-white uppercase italic tracking-tighter drop-shadow-md">{p.soldToTeam.name}</p>
-                                          {p.soldToTeam.logoUrl && <img src={p.soldToTeam.logoUrl} className="w-14 h-14 object-contain" />}
+                                          {p.soldToTeam.logoUrl && <MediaImage src={p.soldToTeam.logoUrl} className="w-14 h-14 object-contain" />}
                                       </div>
                                   </div>
                                   <div className="bg-yellow-500 text-black px-12 py-6 rounded-[2rem] font-black text-6xl shadow-[0_15px_30px_rgba(234,179,8,0.3)] italic tracking-tighter animate-pulse border-4 border-white transform hover:rotate-3 transition-transform">
@@ -795,7 +796,7 @@ const ProjectorScreen: React.FC = () => {
                         {unsoldPlayers.map((p, i) => (
                             <div key={i} className="bg-slate-900 border border-white/5 rounded-3xl overflow-hidden shadow-2xl hover:border-red-500/50 transition-all hover:scale-105 group">
                                 <div className="h-72 relative">
-                                    <img src={p.photoUrl} className="w-full h-full object-cover object-top transition-all group-hover:scale-105" alt={p.name} />
+                                    <MediaImage src={p.photoUrl} className="w-full h-full object-cover object-top transition-all group-hover:scale-105" alt={p.name} />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
                                     <div className="absolute top-4 left-4 bg-red-600 text-white px-4 py-1 rounded-lg text-[10px] font-black uppercase tracking-[0.2em] shadow-lg">UNSOLD</div>
                                 </div>
@@ -950,7 +951,7 @@ const ProjectorScreen: React.FC = () => {
                 <div className="flex-1 flex gap-6 p-8 min-h-0 relative z-10 items-center justify-center">
                     {/* Player Image with strong frame */}
                     <div className="w-[35%] bg-white rounded-[2rem] shadow-2xl overflow-hidden relative border-[12px] border-white h-[75vh] group">
-                        <img src={player?.photoUrl} alt={player?.name} className="w-full h-full object-cover object-top" />
+                        <MediaImage src={player?.photoUrl} alt={player?.name} className="w-full h-full object-cover object-top" />
                     </div>
 
                     <div className="flex-1 flex flex-col gap-6 h-[75vh]">
@@ -985,7 +986,7 @@ const ProjectorScreen: React.FC = () => {
                                         <div className="bg-white text-green-700 font-black text-[12vh] px-20 py-6 border-[16px] border-green-700 -rotate-3 shadow-2xl animate-bounce-in tracking-widest uppercase mb-10">SOLD</div>
                                         {bidder && (
                                             <div className="bg-slate-900 text-white px-12 py-6 rounded-full shadow-2xl flex items-center gap-8 animate-slide-up border-4 border-white">
-                                                {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-20 h-20 rounded-2xl bg-white p-2 object-contain" /> : <div className="w-20 h-20 rounded-2xl bg-slate-700 flex items-center justify-center font-bold text-4xl">{bidder.name.charAt(0)}</div>}
+                                                {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-20 h-20 rounded-2xl bg-white p-2 object-contain" /> : <div className="w-20 h-20 rounded-2xl bg-slate-700 flex items-center justify-center font-bold text-4xl">{bidder.name.charAt(0)}</div>}
                                                 <div className="text-left">
                                                     <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">New Acquisition</p>
                                                     <p className="text-5xl font-black">{bidder.name}</p>
@@ -1013,7 +1014,7 @@ const ProjectorScreen: React.FC = () => {
                                         <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Leading Bidder</p>
                                         <p className="text-4xl font-black italic">{bidder.name}</p>
                                     </div>
-                                    {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-16 h-16 rounded-xl bg-white p-1" /> : <div className="w-16 h-16 bg-slate-700 rounded-xl" />}
+                                    {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-16 h-16 rounded-xl bg-white p-1" /> : <div className="w-16 h-16 bg-slate-700 rounded-xl" />}
                                 </div>
                             )}
                         </div>
@@ -1032,7 +1033,7 @@ const ProjectorScreen: React.FC = () => {
                         <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-center gap-4 custom-scrollbar">
                             {state.teams.map(team => (
                                 <div key={team.id} className="min-w-[180px] bg-gray-800 p-4 rounded-2xl border border-gray-700 flex items-center gap-4 shrink-0 hover:border-highlight/50 transition-colors">
-                                    {team.logoUrl ? <img src={team.logoUrl} className="w-10 h-10 rounded-full bg-white p-1 object-contain" /> : <div className="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center text-white font-bold text-lg">{team.name.charAt(0)}</div>}
+                                    {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-10 h-10 rounded-full bg-white p-1 object-contain" /> : <div className="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center text-white font-bold text-lg">{team.name.charAt(0)}</div>}
                                     <div className="min-w-0">
                                         <h4 className="text-white font-black text-sm truncate">{team.name}</h4>
                                         <p className="text-green-400 font-mono font-black text-lg leading-none mt-1">₹{team.budget.toLocaleString()}</p>
@@ -1085,7 +1086,7 @@ const ProjectorScreen: React.FC = () => {
                                         animate={{ scale: 1, opacity: 1 }}
                                         className="w-full h-full rounded-full border-[10px] border-[#0d1333] overflow-hidden shadow-[0_0_80px_rgba(0,0,0,1)] bg-gradient-to-b from-blue-900 via-blue-950 to-black z-10"
                                       >
-                                           <img src={player?.photoUrl} className="w-full h-full object-cover object-top filter contrast-125" referrerPolicy="no-referrer" />
+                                           <MediaImage src={player?.photoUrl} className="w-full h-full object-cover object-top filter contrast-125" referrerPolicy="no-referrer" />
                                       </motion.div>
                                  </div>
 
@@ -1165,7 +1166,7 @@ const ProjectorScreen: React.FC = () => {
                                                             <span className="text-xs font-bold text-yellow-500 uppercase tracking-widest leading-none">LEADING BIDDER</span>
                                                         </div>
                                                         {bidder.logoUrl ? (
-                                                            <img src={bidder.logoUrl} className="w-14 h-14 object-contain bg-white rounded-full p-1 shadow-2xl border border-white/10" />
+                                                            <MediaImage src={bidder.logoUrl} className="w-14 h-14 object-contain bg-white rounded-full p-1 shadow-2xl border border-white/10" />
                                                         ) : (
                                                             <div className="w-14 h-14 bg-blue-900 rounded-full flex items-center justify-center text-xl font-black text-white italic">
                                                                 {bidder.name.charAt(0)}
@@ -1202,7 +1203,7 @@ const ProjectorScreen: React.FC = () => {
                                           </div>
                                           {bidder && (
                                               <div className="bg-blue-600 px-6 py-4 rounded-2xl border-2 border-white/30 flex items-center gap-4 shadow-[0_0_30px_rgba(37,99,235,0.6)] animate-pulse">
-                                                   {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-14 h-14 object-contain bg-white rounded-full p-1 shrink-0" /> : <div className="w-14 h-14 bg-blue-900 rounded-full flex items-center justify-center font-black text-2xl shrink-0">{bidder.name.charAt(0)}</div>}
+                                                   {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-14 h-14 object-contain bg-white rounded-full p-1 shrink-0" /> : <div className="w-14 h-14 bg-blue-900 rounded-full flex items-center justify-center font-black text-2xl shrink-0">{bidder.name.charAt(0)}</div>}
                                                    <span className="text-3xl font-black italic uppercase tracking-tighter truncate max-w-[200px] text-white drop-shadow-md">{bidder.name}</span>
                                               </div>
                                           )}
@@ -1264,7 +1265,7 @@ const ProjectorScreen: React.FC = () => {
                                         >
                                             <div className="flex items-center gap-12 bg-black/80 backdrop-blur-2xl p-14 rounded-[5rem] border-4 border-yellow-500 shadow-[0_50px_100px_rgba(0,0,0,0.9)] scale-110">
                                                 {soldAnimationPlayer.bidder?.logoUrl ? (
-                                                    <img src={soldAnimationPlayer.bidder.logoUrl} className="w-48 h-48 object-contain bg-white p-4 rounded-full shadow-2xl border-4 border-blue-900" />
+                                                    <MediaImage src={soldAnimationPlayer.bidder.logoUrl} className="w-48 h-48 object-contain bg-white p-4 rounded-full shadow-2xl border-4 border-blue-900" />
                                                 ) : (
                                                     <div className="w-48 h-48 bg-blue-900 rounded-full flex items-center justify-center text-8xl font-black text-white italic">{soldAnimationPlayer.bidder?.name?.charAt(0) || '?'}</div>
                                                 )}
@@ -1321,7 +1322,7 @@ const ProjectorScreen: React.FC = () => {
                                         className="bg-black/60 px-6 py-5 rounded-2xl border-2 border-white/10 flex items-center gap-6 hover:bg-blue-900/40 transition-all border-l-[6px] border-l-blue-500 shadow-2xl min-w-[320px] flex-1 max-w-[450px]"
                                       >
                                           {team.logoUrl ? (
-                                              <img src={team.logoUrl} className="w-16 h-16 object-contain bg-white p-2 rounded-full shrink-0 shadow-lg border-2 border-white/20" referrerPolicy="no-referrer" />
+                                              <MediaImage src={team.logoUrl} className="w-16 h-16 object-contain bg-white p-2 rounded-full shrink-0 shadow-lg border-2 border-white/20" referrerPolicy="no-referrer" />
                                           ) : (
                                                   <div className="w-16 h-16 bg-gradient-to-br from-blue-700 to-blue-900 rounded-full flex items-center justify-center font-black text-2xl shrink-0 italic text-white border-2 border-white/20 shadow-lg">
                                                       {team.name.charAt(0)}
@@ -1355,7 +1356,7 @@ const ProjectorScreen: React.FC = () => {
                   <div className="flex-1 flex p-10 gap-10 min-h-0 relative z-10">
                       <div className="w-[42%] bg-zinc-950 rounded-[3rem] overflow-hidden relative border border-white/10 shadow-2xl flex flex-col">
                           <div className="flex-1 relative">
-                             <img src={player?.photoUrl} className="w-full h-full object-cover object-top" />
+                             <MediaImage src={player?.photoUrl} className="w-full h-full object-cover object-top" />
                              <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
                           </div>
                           <div className="p-10 bg-black/40 backdrop-blur-md">
@@ -1385,7 +1386,7 @@ const ProjectorScreen: React.FC = () => {
                                       <div className="text-teal-400 font-black text-[12vw] italic tracking-tighter leading-none animate-bounce-in mb-12 drop-shadow-[0_0_50px_rgba(20,184,166,0.5)]">SOLD</div>
                                       {bidder && (
                                           <div className="flex items-center gap-10 bg-white/5 p-10 rounded-[3rem] border border-white/10 animate-slide-up shadow-2xl">
-                                              {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-24 h-24 object-contain bg-white p-2 rounded-2xl" /> : <div className="w-24 h-24 bg-zinc-800 rounded-2xl flex items-center justify-center text-4xl font-bold">{bidder.name.charAt(0)}</div>}
+                                              {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-24 h-24 object-contain bg-white p-2 rounded-2xl" /> : <div className="w-24 h-24 bg-zinc-800 rounded-2xl flex items-center justify-center text-4xl font-bold">{bidder.name.charAt(0)}</div>}
                                               <div className="text-left">
                                                   <p className="text-white/40 text-xs font-bold uppercase tracking-widest mb-2">Acquired By Entity</p>
                                                   <h3 className="text-5xl font-black uppercase italic text-white tracking-tight">{bidder.name}</h3>
@@ -1421,7 +1422,7 @@ const ProjectorScreen: React.FC = () => {
                                   <div className="flex-1 overflow-x-auto flex items-center gap-6 custom-scrollbar pb-2">
                                       {state.teams.map(team => (
                                           <div key={team.id} className="min-w-[200px] bg-white/5 p-4 rounded-2xl border border-white/5 flex items-center gap-4 shrink-0">
-                                              {team.logoUrl ? <img src={team.logoUrl} className="w-10 h-10 object-contain bg-white rounded-lg p-1" /> : <div className="w-10 h-10 bg-zinc-800 rounded-lg flex items-center justify-center font-bold text-[10px]">{team.name.charAt(0)}</div>}
+                                              {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-10 h-10 object-contain bg-white rounded-lg p-1" /> : <div className="w-10 h-10 bg-zinc-800 rounded-lg flex items-center justify-center font-bold text-[10px]">{team.name.charAt(0)}</div>}
                                               <div className="min-w-0">
                                                   <p className="text-white/40 font-bold text-[10px] uppercase truncate">{team.name}</p>
                                                   <p className="text-teal-400 font-mono font-bold text-lg leading-none mt-1">₹{team.budget.toLocaleString()}</p>
@@ -1438,7 +1439,7 @@ const ProjectorScreen: React.FC = () => {
           {layout === 'ADVAYA' && (
               <div className="h-screen w-full bg-transparent flex flex-col font-sans overflow-hidden relative text-white">
                   <div className="absolute top-10 left-10 z-50">
-                      <img src={state.auctionLogoUrl || state.systemLogoUrl} className="h-20 w-auto object-contain" />
+                      <MediaImage src={state.auctionLogoUrl || state.systemLogoUrl} className="h-20 w-auto object-contain" />
                   </div>
                   
                   <div className="flex-1 flex flex-col items-center justify-end pb-20 relative z-10 p-10">
@@ -1459,7 +1460,7 @@ const ProjectorScreen: React.FC = () => {
                                <div className="relative group">
                                     <div className="absolute inset-[-10px] rounded-full border-4 border-yellow-500/20 border-t-yellow-500 border-b-yellow-500 animate-spin-slow"></div>
                                     <div className="w-48 h-48 rounded-full border-8 border-[#050505] overflow-hidden shadow-[0_0_60px_rgba(0,0,0,1)] relative z-10 advaya-border-glow p-1">
-                                        <img src={player?.photoUrl} className="w-full h-full object-cover object-top" />
+                                        <MediaImage src={player?.photoUrl} className="w-full h-full object-cover object-top" />
                                     </div>
                                </div>
 
@@ -1481,7 +1482,7 @@ const ProjectorScreen: React.FC = () => {
                                    </div>
                                    {bidder && (
                                        <div className="transform skew-x-[-12deg] flex items-center gap-3">
-                                           {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-12 h-12 object-contain bg-white rounded-xl p-1" /> : <div className="w-12 h-12 bg-yellow-600 rounded-xl flex items-center justify-center font-black">{bidder.name.charAt(0)}</div>}
+                                           {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-12 h-12 object-contain bg-white rounded-xl p-1" /> : <div className="w-12 h-12 bg-yellow-600 rounded-xl flex items-center justify-center font-black">{bidder.name.charAt(0)}</div>}
                                            <p className="text-xl font-black uppercase italic tracking-tighter leading-tight max-w-[120px] truncate">{bidder.name}</p>
                                        </div>
                                    )}
@@ -1536,7 +1537,7 @@ const ProjectorScreen: React.FC = () => {
                       <div className="w-[40%] relative">
                           <div className="absolute inset-0 bg-magenta-500 blur-[100px] opacity-20"></div>
                           <div className="h-full bg-zinc-900 rounded-[2rem] border-2 border-magenta-500/50 overflow-hidden relative shadow-[0_0_40px_rgba(255,0,255,0.2)]">
-                              <img src={player?.photoUrl} className="w-full h-full object-cover" />
+                              <MediaImage src={player?.photoUrl} className="w-full h-full object-cover" />
                               <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
                               <div className="absolute bottom-8 left-8 right-8">
                                   <div className="bg-cyan-500 text-black px-4 py-1 rounded-sm font-black text-sm uppercase tracking-widest inline-block mb-4 shadow-[0_0_15px_rgba(6,182,212,0.8)]">
@@ -1555,7 +1556,7 @@ const ProjectorScreen: React.FC = () => {
                                       <div className="text-magenta-500 font-black text-[12vw] italic tracking-tighter leading-none animate-bounce-in drop-shadow-[0_0_30px_rgba(255,0,255,0.8)]">SOLD</div>
                                       {bidder && (
                                           <div className="flex items-center gap-6 bg-zinc-900 p-6 rounded-2xl border-2 border-cyan-500 animate-slide-up shadow-[0_0_20px_rgba(6,182,212,0.4)]">
-                                              {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-20 h-20 object-contain bg-white p-1 rounded-full" /> : <div className="w-20 h-20 bg-cyan-600 rounded-full flex items-center justify-center text-3xl font-bold">{bidder.name.charAt(0)}</div>}
+                                              {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-20 h-20 object-contain bg-white p-1 rounded-full" /> : <div className="w-20 h-20 bg-cyan-600 rounded-full flex items-center justify-center text-3xl font-bold">{bidder.name.charAt(0)}</div>}
                                               <div>
                                                   <p className="text-cyan-400 text-xs font-bold uppercase tracking-widest mb-1">Acquired By</p>
                                                   <h3 className="text-4xl font-black uppercase italic text-white">{bidder.name}</h3>
@@ -1610,7 +1611,7 @@ const ProjectorScreen: React.FC = () => {
                       <div className="w-[42%] flex flex-col gap-6">
                           <div className="flex-1 bg-black rounded-tl-[4rem] rounded-br-[4rem] border-2 border-cyan-500/30 overflow-hidden relative group">
                               <div className="absolute top-0 left-0 w-full h-full bg-cyan-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                              <img src={player?.photoUrl} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-500" />
+                              <MediaImage src={player?.photoUrl} className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-500" />
                               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent"></div>
                               
                               {/* Data Readout Overlay */}
@@ -1656,7 +1657,7 @@ const ProjectorScreen: React.FC = () => {
                                       <div className="text-cyan-400 font-black text-[10vw] tracking-widest animate-pulse mb-8 border-y-4 border-cyan-400 px-10 py-2">SOLD_CORE</div>
                                       {bidder && (
                                           <div className="flex items-center gap-8 bg-cyan-500/5 p-8 rounded-2xl border border-cyan-500/40 animate-slide-up">
-                                              {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-24 h-24 object-contain bg-white p-1 rounded-sm" /> : <div className="w-24 h-24 bg-cyan-900 flex items-center justify-center text-4xl font-bold">{bidder.name.charAt(0)}</div>}
+                                              {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-24 h-24 object-contain bg-white p-1 rounded-sm" /> : <div className="w-24 h-24 bg-cyan-900 flex items-center justify-center text-4xl font-bold">{bidder.name.charAt(0)}</div>}
                                               <div>
                                                   <p className="text-cyan-500/50 text-[10px] font-bold uppercase tracking-widest mb-2">Target_Entity</p>
                                                   <h3 className="text-5xl font-black uppercase text-white">{bidder.name}</h3>

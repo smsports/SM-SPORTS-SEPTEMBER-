@@ -4,6 +4,7 @@ import { SpinWheelItem, SpinWheelState } from '../types';
 import confetti from 'canvas-confetti';
 import { Trophy, User, Sparkles, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MediaImage } from './MediaImage';
 
 const SLICE_COLORS = [
   '#F59E0B', '#10B981', '#3B82F6', '#EC4899', 
@@ -280,7 +281,7 @@ export const SpinWheelBroadcastOverlay: React.FC<Props> = ({ target }) => {
                 <div className="flex flex-col items-center">
                   <div className="w-40 h-40 md:w-48 md:h-48 rounded-[2.5rem] bg-zinc-900/90 border-4 border-amber-500 p-4 shadow-[0_0_50px_rgba(245,158,11,0.4)] flex items-center justify-center mb-6 overflow-hidden">
                     {winner.logoUrl ? (
-                      <img src={winner.logoUrl} alt={winner.name} className="max-w-full max-h-full object-contain drop-shadow-xl" />
+                      <MediaImage src={winner.logoUrl} alt={winner.name} className="max-w-full max-h-full object-contain drop-shadow-xl" />
                     ) : (
                       <Trophy className="w-20 h-20 text-amber-400" />
                     )}
@@ -301,7 +302,7 @@ export const SpinWheelBroadcastOverlay: React.FC<Props> = ({ target }) => {
                 <div className="flex flex-col items-center">
                   <div className="w-40 h-40 md:w-48 md:h-48 rounded-[2.5rem] bg-zinc-900/90 border-4 border-amber-500 p-2 shadow-[0_0_50px_rgba(245,158,11,0.4)] flex items-center justify-center mb-6 overflow-hidden">
                     {winner.logoUrl ? (
-                      <img src={winner.logoUrl} alt={winner.name} className="w-full h-full object-cover rounded-[2rem]" />
+                      <MediaImage src={winner.logoUrl} alt={winner.name} className="w-full h-full object-cover rounded-[2rem]" />
                     ) : (
                       <User className="w-20 h-20 text-amber-400" />
                     )}

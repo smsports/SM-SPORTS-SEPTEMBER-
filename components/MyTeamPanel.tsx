@@ -5,6 +5,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { Gavel, Wallet, Shirt, Users, Info, Calculator, ShieldCheck, Sparkles, Scale } from 'lucide-react';
 import { calculateMaxBid, resolveTeamSquad } from '../utils';
 import TeamStrategyCalculator, { normalizeRole } from './TeamStrategyCalculator';
+import { MediaImage } from './MediaImage';
 
 const MyTeamPanel: React.FC = () => {
   const { state, placeBid, userProfile, nextBid } = useAuction();
@@ -134,7 +135,7 @@ const MyTeamPanel: React.FC = () => {
       <div className={`flex items-center mb-6 border-b pb-4 ${isDark ? 'border-accent/20' : 'border-blue-500/20'}`}>
         {userTeam.logoUrl ? (
             <div className={`w-14 h-14 rounded-2xl border-2 p-1.5 shadow-xl flex items-center justify-center overflow-hidden mr-4 ${isDark ? 'bg-black border-accent/50' : 'bg-white border-blue-500/50'}`}>
-                <img src={userTeam.logoUrl} alt={userTeam.name} className="max-w-full max-h-full object-contain" />
+                <MediaImage src={userTeam.logoUrl} alt={userTeam.name} className="max-w-full max-h-full object-contain" />
             </div>
         ) : (
             <div className={`w-14 h-14 rounded-2xl mr-4 flex items-center justify-center font-black text-xl shadow-xl ${isDark ? 'bg-accent text-zinc-950' : 'bg-blue-600 text-white'}`}>

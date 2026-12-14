@@ -6,6 +6,7 @@ import {
   Loader2, Sparkles, Shield, User, Image as ImageIcon, Crown, Phone, Shirt, Eye
 } from 'lucide-react';
 import { resolveTeamSquad, findPlayerRegistration, getPlayerFieldValue } from '../utils';
+import { MediaImage, resolveMediaSrc } from './MediaImage';
 
 export interface PhotoFieldOption {
   id: string;
@@ -46,10 +47,13 @@ const loadImageDataUrl = async (url: string): Promise<string | null> => {
   if (!url) return null;
   if (url.startsWith('data:image/')) return url;
 
+  const resolvedUrl = await resolveMediaSrc(url);
+  if (!resolvedUrl) return null;
+
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    const timeout = setTimeout(() => resolve(null), 4000);
+    const timeout = setTimeout(() => resolve(null), 6000);
 
     img.onload = () => {
       clearTimeout(timeout);
@@ -74,7 +78,7 @@ const loadImageDataUrl = async (url: string): Promise<string | null> => {
       resolve(null);
     };
 
-    img.src = url;
+    img.src = resolvedUrl;
   });
 };
 
@@ -744,7 +748,7 @@ export const TeamPhotoPdfExportModal: React.FC<Props> = ({
                       {/* Photo preview */}
                       <div className="w-16 h-20 rounded-lg overflow-hidden bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 shrink-0 relative flex items-center justify-center">
                         {p.photoUrl || reg?.profilePic ? (
-                          <img src={p.photoUrl || reg?.profilePic} alt={p.name} className="w-full h-full object-cover" />
+                          <MediaImage src={p.photoUrl || reg?.profilePic} alt={p.name} className="w-full h-full object-cover" />
                         ) : (
                           <span className="font-black text-gray-400 text-lg">{p.name[0]?.toUpperCase()}</span>
                         )}

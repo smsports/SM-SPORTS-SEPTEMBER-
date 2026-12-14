@@ -21,6 +21,7 @@ import {
   GRADIENT_PRESETS,
 } from '../utils/liveStreamUtils';
 import YouTubeGradientPlayer from '../components/YouTubeGradientPlayer';
+import { MediaImage } from '../components/MediaImage';
 
 const DEFAULT_FALLBACK_TITLE = 'No Live Broadcast On Air Right Now';
 const DEFAULT_FALLBACK_SUBTITLE =
@@ -250,7 +251,7 @@ const LiveStreamCenter: React.FC = () => {
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-black border border-white/15 p-1 flex items-center justify-center shrink-0 overflow-hidden">
                 {state.systemLogoUrl ? (
-                  <img
+                  <MediaImage
                     src={state.systemLogoUrl}
                     alt="SM SPORTS"
                     className="w-full h-full object-contain"

@@ -3,6 +3,7 @@ import { Team, Player, DraftBoardState, DraftPickHistory } from '../../types';
 import { Users, Shield, Trophy, Check, User } from 'lucide-react';
 import { getDraftTheme } from '../../utils/draftThemes';
 import { resolveDraftTeamSquad } from '../../utils';
+import { MediaImage } from '../MediaImage';
 
 interface Props {
     teams: Team[];
@@ -69,7 +70,7 @@ export const ProjectorSquadsView: React.FC<Props> = ({
                 <div className={`shrink-0 flex items-center justify-between px-4 py-2 rounded-2xl ${themeConfig.headerBg} border-2 ${themeConfig.headerBorder} mb-2 shadow-2xl`}>
                     <div className="flex items-center gap-3">
                         {team.logoUrl ? (
-                            <img 
+                            <MediaImage 
                                 src={team.logoUrl} 
                                 alt={team.name} 
                                 className="w-12 h-12 rounded-full object-contain bg-white p-1 shadow-md border-2 border-amber-400" 
@@ -131,7 +132,7 @@ export const ProjectorSquadsView: React.FC<Props> = ({
                                     {/* Player Avatar */}
                                     <div className="relative flex-1 min-h-0 rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 my-1 flex items-center justify-center">
                                         {player.photoUrl ? (
-                                            <img src={player.photoUrl} alt="" className="w-full h-full object-contain" />
+                                            <MediaImage src={player.photoUrl} alt="" className="w-full h-full object-contain" />
                                         ) : (
                                             <div className="w-full h-full flex items-center justify-center text-zinc-600 font-black text-2xl">
                                                 {player.name.charAt(0)}
@@ -192,7 +193,7 @@ export const ProjectorSquadsView: React.FC<Props> = ({
                             <div className="shrink-0 flex items-center justify-between pb-1.5 mb-1.5 border-b border-white/10">
                                 <div className="flex items-center gap-2 min-w-0 pr-1">
                                     {team.logoUrl ? (
-                                        <img 
+                                        <MediaImage 
                                             src={team.logoUrl} 
                                             alt={team.name} 
                                             className="w-7 h-7 rounded-full object-contain bg-white p-0.5 border border-amber-400/60 shrink-0 shadow" 
@@ -232,7 +233,7 @@ export const ProjectorSquadsView: React.FC<Props> = ({
                                                     </span>
                                                 )}
                                                 {player.photoUrl ? (
-                                                    <img 
+                                                    <MediaImage 
                                                         src={player.photoUrl} 
                                                         alt="" 
                                                         className="w-5 h-5 rounded-md object-contain bg-zinc-950 border border-zinc-700 shrink-0" 

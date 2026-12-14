@@ -23,6 +23,7 @@ import { getDraftTheme } from '../../utils/draftThemes';
 import confetti from 'canvas-confetti';
 import { playCountdownTickSound, playHeartbeatSound, playTimeUpSound, playUnsoldSoundTrack, isDraftAudioMuted, setDraftAudioMuted, mergeCustomAudioConfig } from '../../utils/draftAudio';
 import { compactTeamPlayerEntry, safeBuildTeamUpdatePayload, resolveDraftTeamSquad, validateDraftCategoryPick, getTeamCategoryQuotaSummary, checkDraftCategoryEligibilityFromSummary, safeUpdateAuctionDoc, safeSaveAuctionDocument, compactMediaRef } from '../../utils';
+import { MediaImage } from '../MediaImage';
 
 interface Props {
     isAdmin?: boolean;
@@ -1889,7 +1890,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                 <div className="flex items-center gap-3.5 px-5 py-3.5 rounded-2xl bg-red-950/95 border-2 border-red-500 shadow-[0_0_40px_rgba(239,68,68,0.5)] backdrop-blur-xl">
                     <div className="w-12 h-12 rounded-xl overflow-hidden bg-zinc-900 border border-red-400/50 shrink-0 flex items-center justify-center">
                         {resolvedPhoto ? (
-                            <img src={resolvedPhoto} alt={activeUnsoldBanner.playerName} className="w-full h-full object-contain" />
+                            <MediaImage src={resolvedPhoto} alt={activeUnsoldBanner.playerName} className="w-full h-full object-contain" />
                         ) : (
                             <Ban className="w-6 h-6 text-red-400" />
                         )}
@@ -1934,7 +1935,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                     <div className="max-w-xl bg-zinc-950/90 backdrop-blur-xl border-2 border-amber-400/70 rounded-2xl p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3 min-w-0">
                             {currentTurnTeam?.logoUrl ? (
-                                <img src={currentTurnTeam.logoUrl} alt={currentTurnTeam.name} className="w-12 h-12 rounded-xl object-contain bg-white p-1 border-2 border-amber-400 shrink-0 shadow" />
+                                <MediaImage src={currentTurnTeam.logoUrl} alt={currentTurnTeam.name} className="w-12 h-12 rounded-xl object-contain bg-white p-1 border-2 border-amber-400 shrink-0 shadow" />
                             ) : (
                                 <div className="w-12 h-12 rounded-xl bg-amber-500 text-black font-black text-xl flex items-center justify-center shrink-0">
                                     {currentTurnTeam ? currentTurnTeam.name.charAt(0) : <Trophy className="w-6 h-6" />}
@@ -2017,7 +2018,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                 {currentTurnTeam && (
                                     <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/50">
                                         {currentTurnTeam.logoUrl ? (
-                                            <img src={currentTurnTeam.logoUrl} alt="" className="w-5 h-5 rounded-full object-contain bg-white p-0.5" />
+                                            <MediaImage src={currentTurnTeam.logoUrl} alt="" className="w-5 h-5 rounded-full object-contain bg-white p-0.5" />
                                         ) : null}
                                         <span className="text-[10px] font-black uppercase text-amber-300">
                                             Pick: {currentTurnTeam.name}
@@ -2051,7 +2052,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                     >
                                         <div className="w-full h-14 rounded overflow-hidden bg-zinc-950 relative flex items-center justify-center">
                                             {player.photoUrl ? (
-                                                <img src={player.photoUrl} alt={player.name} className={`w-full h-full object-contain ${isSold ? 'opacity-25 grayscale contrast-125' : ''}`} />
+                                                <MediaImage src={player.photoUrl} alt={player.name} className={`w-full h-full object-contain ${isSold ? 'opacity-25 grayscale contrast-125' : ''}`} />
                                             ) : (
                                                 <div className={`w-full h-full flex items-center justify-center font-black text-xs text-zinc-500 ${isSold ? 'opacity-25 grayscale' : ''}`}>
                                                     {player.name.charAt(0)}
@@ -2116,9 +2117,9 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                     {(isProjectorView || isOBSView) && (
                         <div className="flex items-center gap-2.5 pr-3 border-r border-white/10 shrink-0">
                             {state.auctionLogoUrl ? (
-                                <img src={state.auctionLogoUrl} alt="" className="h-8 w-8 object-contain bg-white rounded-lg p-0.5 shadow-md shrink-0" />
+                                <MediaImage src={state.auctionLogoUrl} alt="" className="h-8 w-8 object-contain bg-white rounded-lg p-0.5 shadow-md shrink-0" />
                             ) : state.systemLogoUrl ? (
-                                <img src={state.systemLogoUrl} alt="" className="h-7 w-auto object-contain shrink-0" />
+                                <MediaImage src={state.systemLogoUrl} alt="" className="h-7 w-auto object-contain shrink-0" />
                             ) : (
                                 <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black shrink-0">
                                     <Trophy className="w-4 h-4" />
@@ -2169,7 +2170,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                     : isDark ? 'bg-zinc-800/80 border-zinc-700' : 'bg-gray-100 border-gray-200'
                             }`}>
                                 {currentTurnTeam.logoUrl ? (
-                                    <img src={currentTurnTeam.logoUrl} alt={currentTurnTeam.name} className="w-7 h-7 rounded-full object-contain bg-white p-0.5 border" />
+                                    <MediaImage src={currentTurnTeam.logoUrl} alt={currentTurnTeam.name} className="w-7 h-7 rounded-full object-contain bg-white p-0.5 border" />
                                 ) : (
                                     <div className="w-7 h-7 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center">
                                         {currentTurnTeam.name.charAt(0)}
@@ -2835,7 +2836,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                                     {/* Player Photo with FULL-FRAME FIT-TO-SIZE LARGE SOLD COVER */}
                                                     <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 my-1 flex items-center justify-center">
                                                         {player.photoUrl ? (
-                                                            <img 
+                                                            <MediaImage 
                                                                 src={player.photoUrl} 
                                                                 alt={player.name} 
                                                                 className={`w-full h-full object-contain transition-transform duration-300 ${
@@ -2864,7 +2865,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                                                 </div>
                                                                 <div className="mt-[6%] flex flex-col items-center justify-center gap-[4%] max-w-full px-1">
                                                                     {soldTeamLogo && (
-                                                                        <img
+                                                                        <MediaImage
                                                                             src={soldTeamLogo}
                                                                             alt=""
                                                                             style={{ width: 'clamp(18px, 24cqmin, 40px)', height: 'clamp(18px, 24cqmin, 40px)' }}
@@ -3027,7 +3028,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                             <div key={h.id} className="p-2 rounded-xl border border-zinc-800 bg-zinc-800/40 flex items-center justify-between gap-2 text-xs">
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     {hPhoto ? (
-                                                        <img src={hPhoto} alt="" className="w-7 h-7 rounded-lg object-contain bg-zinc-950 shrink-0" />
+                                                        <MediaImage src={hPhoto} alt="" className="w-7 h-7 rounded-lg object-contain bg-zinc-950 shrink-0" />
                                                     ) : (
                                                         <div className="w-7 h-7 rounded-lg bg-zinc-700 flex items-center justify-center font-bold text-[10px]">
                                                             {h.playerName.charAt(0)}
@@ -3144,7 +3145,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                     {/* Big Player Photo */}
                                     <div className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-3xl overflow-hidden border-2 border-amber-400/70 bg-zinc-900 shadow-2xl shrink-0">
                                         {reqPlayer?.photoUrl ? (
-                                            <img
+                                            <MediaImage
                                                 src={reqPlayer.photoUrl}
                                                 alt={activeReq.playerName}
                                                 className="w-full h-full object-contain"
@@ -3180,7 +3181,7 @@ export const CategoryDraftBoard: React.FC<Props> = ({
                                         <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-emerald-500/40 flex items-center justify-between gap-3">
                                             <div className="flex items-center gap-3 min-w-0">
                                                 {reqTeam?.logoUrl ? (
-                                                    <img
+                                                    <MediaImage
                                                         src={reqTeam.logoUrl}
                                                         alt={activeReq.teamName}
                                                         className="w-11 h-11 rounded-xl object-contain bg-white p-1 border border-emerald-400/50 shrink-0 shadow"

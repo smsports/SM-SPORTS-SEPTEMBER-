@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { uploadAudioOrFallback, safeUpdateAuctionDoc } from '../utils';
 import { previewAudioSound, stopCustomAudio, mergeCustomAudioConfig } from '../utils/draftAudio';
+import { MediaImage } from '../components/MediaImage';
 
 const LiveAdminPanel: React.FC = () => {
     const { state, sellPlayer, passPlayer, startAuction, undoPlayerSelection, endAuction, resetAuction, resetCurrentPlayer, resetUnsoldPlayers, updateBiddingStatus, toggleSelectionMode, updateTheme, activeAuctionId, placeBid, nextBid, updateSponsorConfig, correctPlayerSale, setAdminView } = useAuction();
@@ -712,7 +713,7 @@ const LiveAdminPanel: React.FC = () => {
                             >
                                 <div className="flex items-center gap-2 min-w-0 flex-1">
                                     {team.logoUrl ? (
-                                        <img src={team.logoUrl} className="w-6 h-6 rounded-full object-contain bg-gray-100 flex-shrink-0" alt="" />
+                                        <MediaImage src={team.logoUrl} className="w-6 h-6 rounded-full object-contain bg-gray-100 flex-shrink-0" alt="" />
                                     ) : (
                                         <div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-[10px] font-bold text-gray-600 flex-shrink-0">
                                             {team.name.charAt(0)}

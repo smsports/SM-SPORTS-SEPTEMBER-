@@ -34,7 +34,7 @@ import { RegistrationExportHub } from '../components/RegistrationExportHub';
 import { SummaryExportHub } from '../components/SummaryExportHub';
 import { downloadStyledRegistrationExcel, downloadMultiSheetStyledExcel, StyledExcelColumn, StyledExcelSheetSpec } from '../utils/styledExcelExport';
 import { RegistrationPopupsEditor } from '../components/RegistrationPopupsEditor';
-import { MediaImage } from '../components/MediaImage';
+import { MediaImage, resolveMediaSrc } from '../components/MediaImage';
 
 const DEFAULT_REG_CONFIG: RegistrationConfig = {
     isEnabled: false,
@@ -699,7 +699,18 @@ const AuctionManage: React.FC = () => {
             setSponsorsLoaded(true);
         });
         const unsubRegs = db.collection('auctions').doc(id).collection('registrations').onSnapshot(s => {
-            setRegistrations(s.docs.map(d => ({id: d.id, ...d.data()}) as RegisteredPlayer));
+            setRegistrations(s.docs.map(d => {
+                const raw: any = d.data() || {};
+                const resolvedProfile = raw.profilePic || raw.photoUrl || raw.photo || '';
+                const resolvedPayment = raw.paymentScreenshot || raw.paymentScreenshotUrl || '';
+                return {
+                    ...raw,
+                    id: d.id,
+                    profilePic: resolvedProfile,
+                    photoUrl: raw.photoUrl || resolvedProfile,
+                    paymentScreenshot: resolvedPayment,
+                } as RegisteredPlayer;
+            }));
             setRegistrationsLoaded(true);
         });
         const unsubWaitlist = db.collection('auctions').doc(id).collection('waitlist').onSnapshot(s => {
@@ -1844,6 +1855,8 @@ const AuctionManage: React.FC = () => {
             }
 
             const totalPages = pagesToRender.length;
+            const resolvedSysLogo = systemBranding.logo ? await resolveMediaSrc(systemBranding.logo) : '';
+            const resolvedAuctionLogo = auction?.logoUrl ? await resolveMediaSrc(auction.logoUrl) : '';
             
             for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
                 if (isPdfCancelled.current) {
@@ -1851,7 +1864,13 @@ const AuctionManage: React.FC = () => {
                 }
                 setPdfProgress(Math.round(((pageIndex + 1) / totalPages) * 100));
                 
-                const { players: pageRegs, globalStartIndex } = pagesToRender[pageIndex];
+                const { players: rawPageRegs, globalStartIndex } = pagesToRender[pageIndex];
+                const pageRegs = await Promise.all(
+                    rawPageRegs.map(async (r) => ({
+                        ...r,
+                        profilePic: r.profilePic ? await resolveMediaSrc(r.profilePic) : r.profilePic,
+                    }))
+                );
 
                 // Determine grid columns based on playersPerPage
                 let gridCols = 1;
@@ -1890,7 +1909,7 @@ const AuctionManage: React.FC = () => {
                         <!-- Header -->
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; padding: 0 0 3mm 0; margin-bottom: 4mm; position: relative; z-index: 10; height: 25mm; flex-shrink: 0; box-sizing: border-box;">
                             <div style="display: flex; align-items: center; gap: 5mm;">
-                                ${systemBranding.logo ? `<img src="${systemBranding.logo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain; border-radius: 2mm;" />` : ''}
+                                ${resolvedSysLogo ? `<img src="${resolvedSysLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain; border-radius: 2mm;" />` : ''}
                                 <div style="display: flex; flex-direction: column; justify-content: center;">
                                     <h1 style="margin: 0; font-size: 22pt; font-weight: 900; text-transform: uppercase; letter-spacing: -0.5px; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">SM SPORTS</h1>
                                     <p style="margin: 1mm 0 0 0; font-size: 10pt; font-weight: 700; opacity: 0.9; text-transform: uppercase; letter-spacing: 1.5px;">${systemBranding.tagline}</p>
@@ -1901,7 +1920,7 @@ const AuctionManage: React.FC = () => {
                                     <h2 style="margin: 0; font-size: 15pt; font-weight: 900; text-transform: uppercase; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">${auction?.title || 'Tournament'}</h2>
                                     <p style="margin: 1mm 0 0 0; font-size: 9pt; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px;">Official Player List</p>
                                 </div>
-                                ${auction?.logoUrl ? `<img src="${auction.logoUrl}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain;" />` : ''}
+                                ${resolvedAuctionLogo ? `<img src="${resolvedAuctionLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain;" />` : ''}
                             </div>
                         </div>
 
@@ -2600,7 +2619,7 @@ const AuctionManage: React.FC = () => {
                                         <label className={`block text-[10px] font-black uppercase tracking-widest mb-3 ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Tournament Logo</label>
                                         <div onClick={() => logoInputRef.current?.click()} className={`w-full aspect-square border-2 border-dashed rounded-3xl flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden relative group ${isDark ? 'bg-zinc-950 border-zinc-800 hover:bg-zinc-900 hover:border-accent/50' : 'bg-gray-50 border-gray-200 hover:bg-white hover:border-blue-400'}`}>
                                             {settingsForm.logoUrl ? (
-                                                <img src={settingsForm.logoUrl} className="w-full h-full object-contain p-4" referrerPolicy="no-referrer" />
+                                                <MediaImage src={settingsForm.logoUrl} className="w-full h-full object-contain p-4" referrerPolicy="no-referrer" />
                                             ) : (
                                                 <div className="text-center">
                                                     <ImageIcon className={`w-8 h-8 mx-auto mb-2 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`} />
@@ -2904,7 +2923,7 @@ const AuctionManage: React.FC = () => {
                                     <div key={team.id} className={`p-5 rounded-[1.5rem] border shadow-sm flex items-center justify-between group transition-all ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'}`}>
                                         <div className="flex items-center gap-4">
                                             <div className={`w-12 h-12 rounded-xl flex items-center justify-center overflow-hidden border p-1 ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-gray-50 border-gray-100'}`}>
-                                                {team.logoUrl ? <img src={team.logoUrl} className="w-full h-full object-contain" referrerPolicy="no-referrer" /> : <Users className={`w-6 h-6 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>}
+                                                {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-full h-full object-contain" referrerPolicy="no-referrer" /> : <Users className={`w-6 h-6 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>}
                                             </div>
                                             <div>
                                                 <p className={`font-black uppercase text-sm leading-none ${isDark ? 'text-white' : 'text-gray-800'}`}>{team.name}</p>
@@ -3340,7 +3359,7 @@ const AuctionManage: React.FC = () => {
                                                                 className={`w-10 h-10 rounded-xl overflow-hidden shadow-sm cursor-pointer transition-all border ${isDark ? 'bg-zinc-950 border-zinc-800 hover:border-accent' : 'bg-gray-100 border-gray-200 hover:border-blue-400'}`}
                                                                 onClick={() => p.photoUrl && setOverlayImage({ url: p.photoUrl, title: p.name, type: 'PLAYER', id: String(p.id), field: 'photoUrl' })}
                                                             >
-                                                                {p.photoUrl ? <img src={p.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" /> : <User className={`w-5 h-5 m-2.5 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>}
+                                                                {p.photoUrl ? <MediaImage src={p.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" /> : <User className={`w-5 h-5 m-2.5 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>}
                                                             </div>
                                                             <div>
                                                                 {(() => {
@@ -3939,7 +3958,7 @@ const AuctionManage: React.FC = () => {
                                                         <label className="block text-[10px] font-black text-gray-500 uppercase mb-3">UPI QR Code Deployment</label>
                                                         <div onClick={() => qrInputRef.current?.click()} className="w-full h-48 bg-white border-2 border-dashed border-gray-200 rounded-3xl flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-all overflow-hidden relative group">
                                                             {regConfig.qrCodeUrl ? (
-                                                                <img src={regConfig.qrCodeUrl} className="h-full w-full object-contain p-4" referrerPolicy="no-referrer" />
+                                                                <MediaImage src={regConfig.qrCodeUrl} className="h-full w-full object-contain p-4" referrerPolicy="no-referrer" />
                                                             ) : (
                                                                 <div className="text-center">
                                                                     <QrCode className="w-10 h-10 mx-auto mb-2 text-gray-200" />
@@ -4019,7 +4038,7 @@ const AuctionManage: React.FC = () => {
                                         </h3>
                                         <div className="space-y-4 mb-8">
                                             {(regConfig.customFields || []).map((field, idx) => (
-                                                <div key={field.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100 group">
+                                                <div key={`${field.id || 'field'}-${idx}`} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100 group">
                                                     <div className="flex items-center gap-3">
                                                         <div className="bg-white p-2 rounded-lg text-indigo-600 shadow-sm">
                                                             {field.type === 'text' ? <Type className="w-4 h-4"/> : field.type === 'number' ? <Hash className="w-4 h-4"/> : <ChevronDownCircle className="w-4 h-4"/>}
@@ -4785,7 +4804,7 @@ const AuctionManage: React.FC = () => {
                                                  onClick={() => setOverlayImage({ url: reg.profilePic, title: reg.fullName, type: 'REGISTRATION', id: reg.id, field: 'profilePic' })}
                                             >
                                                 {reg.profilePic ? (
-                                                    <img src={reg.profilePic} className="w-full h-full object-cover" alt={reg.fullName} referrerPolicy="no-referrer" />
+                                                    <MediaImage src={reg.profilePic} className="w-full h-full object-cover" alt={reg.fullName} referrerPolicy="no-referrer" />
                                                 ) : (
                                                     <User className="w-8 h-8 text-gray-300" />
                                                 )}
@@ -4968,8 +4987,8 @@ const AuctionManage: React.FC = () => {
                                                             </div>
                                                         </>
                                                     )}
-                                                    {regConfig.customFields.map(f => (
-                                                        <div key={f.id}>
+                                                    {regConfig.customFields.map((f, fIdx) => (
+                                                        <div key={`${f.id || 'field'}-${fIdx}`}>
                                                             <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1">{f.label}</p>
                                                             <p className="text-xs font-bold text-gray-700">{reg[f.id] || 'N/A'}</p>
                                                         </div>
@@ -5011,7 +5030,7 @@ const AuctionManage: React.FC = () => {
                                                         <div className="relative group/img inline-block cursor-pointer"
                                                              onClick={() => setOverlayImage({ url: reg.paymentScreenshot, title: reg.fullName, type: 'REGISTRATION', id: reg.id, field: 'paymentScreenshot' })}
                                                         >
-                                                            <img src={reg.paymentScreenshot} className="max-w-md rounded-2xl border-4 border-white shadow-xl" referrerPolicy="no-referrer" />
+                                                            <MediaImage src={reg.paymentScreenshot} className="max-w-md rounded-2xl border-4 border-white shadow-xl" referrerPolicy="no-referrer" />
                                                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center rounded-2xl">
                                                                 <Eye className="text-white w-8 h-8" />
                                                             </div>
@@ -5062,7 +5081,7 @@ const AuctionManage: React.FC = () => {
                                     <div className="flex items-center gap-4 mb-4">
                                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center border overflow-hidden ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-gray-100 border-gray-100'}`}>
                                             {item.imageUrl || item.photoUrl || item.logoUrl ? (
-                                                <img src={item.imageUrl || item.photoUrl || item.logoUrl} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                                                <MediaImage src={item.imageUrl || item.photoUrl || item.logoUrl} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
                                             ) : (
                                                 <Layers className={`w-6 h-6 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>
                                             )}
@@ -5116,7 +5135,7 @@ const AuctionManage: React.FC = () => {
                                                 {players.filter(p => p.category === item.name).map(player => (
                                                     <div key={`mob-player-${player.id}`} className={`flex items-center gap-2 p-2 rounded-lg border ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-gray-50 border-gray-100'}`}>
                                                         <div className="w-6 h-6 rounded-md overflow-hidden bg-gray-200">
-                                                            {player.photoUrl && <img src={player.photoUrl} className="w-full h-full object-cover" />}
+                                                            {player.photoUrl && <MediaImage src={player.photoUrl} className="w-full h-full object-cover" />}
                                                         </div>
                                                         <p className="text-[9px] font-black uppercase truncate flex-1">{player.name}</p>
                                                         <button onClick={() => handleRemovePlayerFromCategory(player.id)} className="text-red-500"><Trash2 className="w-3 h-3"/></button>
@@ -5157,7 +5176,7 @@ const AuctionManage: React.FC = () => {
                                                         <div className="flex items-center gap-3">
                                                             <div className={`w-10 h-10 rounded-xl flex items-center justify-center border overflow-hidden ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-gray-100 border-gray-100'}`}>
                                                                 {item.imageUrl || item.photoUrl || item.logoUrl ? (
-                                                                    <img src={item.imageUrl || item.photoUrl || item.logoUrl} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                                                                    <MediaImage src={item.imageUrl || item.photoUrl || item.logoUrl} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
                                                                 ) : (
                                                                     <Layers className={`w-5 h-5 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>
                                                                 )}
@@ -5232,7 +5251,7 @@ const AuctionManage: React.FC = () => {
                                                                                         className={`flex items-center gap-3 p-3 cursor-pointer transition-colors border-b last:border-0 ${isDark ? 'hover:bg-zinc-800/50 border-zinc-800' : 'hover:bg-white border-gray-100'}`}
                                                                                     >
                                                                                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden border ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-gray-100 border-gray-200'}`}>
-                                                                                             {p.photoUrl ? <img src={p.photoUrl} className="w-full h-full object-cover" /> : <User className="w-4 h-4 text-gray-400" />}
+                                                                                             {p.photoUrl ? <MediaImage src={p.photoUrl} className="w-full h-full object-cover" /> : <User className="w-4 h-4 text-gray-400" />}
                                                                                         </div>
                                                                                         <div className="flex-1">
                                                                                             <p className={`text-[11px] font-black uppercase ${isDark ? 'text-zinc-100' : 'text-gray-800'}`}>{p.name}</p>
@@ -5255,7 +5274,7 @@ const AuctionManage: React.FC = () => {
                                                                         <div key={`desk-assigned-player-${player.id}`} className={`flex items-center gap-3 p-3 rounded-xl border relative group/card ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-100 shadow-sm'}`}>
                                                                             <div className={`w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden border ${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-50 border-gray-200'}`}>
                                                                                 {player.photoUrl ? (
-                                                                                    <img src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                                                                    <MediaImage src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                                                                 ) : (
                                                                                     <User className={`w-4 h-4 ${isDark ? 'text-zinc-600' : 'text-gray-400'}`} />
                                                                                 )}
@@ -6009,7 +6028,7 @@ const AuctionManage: React.FC = () => {
                                                     <div key={team.id} className={`rounded-3xl border transition-all ${isDark ? 'bg-zinc-900/50 border-zinc-800 hover:border-zinc-700' : 'bg-white border-gray-100 shadow-sm hover:shadow-md'}`}>
                                                         <div className={`p-6 border-b flex items-center gap-4 ${isDark ? 'border-zinc-800' : 'border-gray-50'}`}>
                                                             {team.logoUrl ? (
-                                                                <img src={team.logoUrl} className="w-12 h-12 object-contain bg-white rounded-xl p-1 border border-gray-100" />
+                                                                <MediaImage src={team.logoUrl} className="w-12 h-12 object-contain bg-white rounded-xl p-1 border border-gray-100" />
                                                             ) : (
                                                                 <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center font-black text-xl">{team.name[0].toUpperCase()}</div>
                                                             )}
@@ -6289,7 +6308,7 @@ const AuctionManage: React.FC = () => {
                                     <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1 ml-1">Visual Asset</label>
                                     <div onClick={() => fileInputRef.current?.click()} className="w-full aspect-video bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:bg-white hover:border-blue-400 transition-all overflow-hidden relative group">
                                         {previewImage ? (
-                                            <img src={previewImage} className="w-full h-full object-contain p-4" referrerPolicy="no-referrer" />
+                                            <MediaImage src={previewImage} className="w-full h-full object-contain p-4" referrerPolicy="no-referrer" />
                                         ) : (
                                             <div className="text-center">
                                                 <Upload className="w-6 h-6 mx-auto mb-2 text-gray-300" />
@@ -6381,7 +6400,7 @@ const AuctionManage: React.FC = () => {
                                                 <div className="flex items-center gap-2.5 min-w-0">
                                                     <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-100 dark:bg-zinc-800 border border-amber-400 shrink-0 flex items-center justify-center">
                                                         {editItem.captainPhoto ? (
-                                                            <img src={editItem.captainPhoto} alt={editItem.captainName} className="w-full h-full object-cover" />
+                                                            <MediaImage src={editItem.captainPhoto} alt={editItem.captainName} className="w-full h-full object-cover" />
                                                         ) : (
                                                             <span className="font-black text-amber-500 text-xs">{(editItem.captainName[0] || 'C').toUpperCase()}</span>
                                                         )}
@@ -6465,7 +6484,7 @@ const AuctionManage: React.FC = () => {
                                                                     <div className="flex items-center gap-2 min-w-0">
                                                                         <div className="w-6 h-6 rounded-full overflow-hidden bg-gray-100 shrink-0 border border-gray-200">
                                                                             {p.photoUrl ? (
-                                                                                <img src={p.photoUrl} alt={p.name} className="w-full h-full object-cover" />
+                                                                                <MediaImage src={p.photoUrl} alt={p.name} className="w-full h-full object-cover" />
                                                                             ) : (
                                                                                 <span className="w-full h-full flex items-center justify-center text-[9px] font-bold text-gray-400">
                                                                                     {p.name[0]?.toUpperCase()}
@@ -6866,8 +6885,8 @@ const AuctionManage: React.FC = () => {
 
                                         {(regConfig.customFields || []).length > 0 && (
                                             <div className="pt-3 border-t border-gray-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                {regConfig.customFields.map(cf => (
-                                                    <div key={cf.id}>
+                                                {regConfig.customFields.map((cf, cfIdx) => (
+                                                    <div key={`${cf.id || 'cf'}-${cfIdx}`}>
                                                         <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 ml-1">{cf.label}</label>
                                                         {cf.type === 'select' && Array.isArray(cf.options) && cf.options.length > 0 ? (
                                                             <select
@@ -6876,8 +6895,8 @@ const AuctionManage: React.FC = () => {
                                                                 onChange={e => setEditItem({...editItem, [cf.id]: e.target.value})}
                                                             >
                                                                 <option value="">Select {cf.label}</option>
-                                                                {cf.options.map((opt: string) => (
-                                                                    <option key={opt} value={opt}>{opt}</option>
+                                                                {cf.options.map((opt: string, optIdx: number) => (
+                                                                    <option key={`${opt}-${optIdx}`} value={opt}>{opt}</option>
                                                                 ))}
                                                             </select>
                                                         ) : (
@@ -6936,7 +6955,7 @@ const AuctionManage: React.FC = () => {
                                          onClick={() => setOverlayImage({ url: selectedReg.profilePic, title: selectedReg.fullName, type: 'REGISTRATION', id: selectedReg.id, field: 'profilePic' })}
                                     >
                                         {selectedReg.profilePic ? (
-                                            <img src={selectedReg.profilePic} className="w-full h-full object-cover" alt="Profile" referrerPolicy="no-referrer" />
+                                            <MediaImage src={selectedReg.profilePic} className="w-full h-full object-cover" alt="Profile" referrerPolicy="no-referrer" />
                                         ) : (
                                             <User className="w-20 h-20 text-gray-300" />
                                         )}
@@ -7062,7 +7081,7 @@ const AuctionManage: React.FC = () => {
                                             className="relative group aspect-video rounded-2xl overflow-hidden border-2 border-gray-200 shadow-sm cursor-pointer"
                                             onClick={() => setOverlayImage({ url: selectedReg.paymentScreenshot, title: selectedReg.fullName, type: 'REGISTRATION', id: selectedReg.id, field: 'paymentScreenshot' })}
                                         >
-                                            <img src={selectedReg.paymentScreenshot} className="w-full h-full object-cover" alt="Payment" referrerPolicy="no-referrer" />
+                                            <MediaImage src={selectedReg.paymentScreenshot} className="w-full h-full object-cover" alt="Payment" referrerPolicy="no-referrer" />
                                             <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
                                                 <Eye className="w-8 h-8 text-white" />
                                             </div>
@@ -7208,7 +7227,7 @@ const AuctionManage: React.FC = () => {
                     {/* Image Container */}
                     <div className="w-full h-full flex items-center justify-center overflow-hidden">
                         {overlayImage.url ? (
-                            <img 
+                            <MediaImage 
                                 src={overlayImage.url} 
                                 className="max-w-full max-h-full object-contain shadow-2xl rounded-lg"
                                 alt="Preview"

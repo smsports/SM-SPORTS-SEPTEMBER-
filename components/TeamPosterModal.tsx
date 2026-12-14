@@ -3,6 +3,7 @@ import { Team, Player, RegisteredPlayer } from '../types';
 import { Download, X, Check, Image as ImageIcon, Sparkles, ChevronDown, Trophy, Shield, RefreshCw, Crown } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { resolveTeamSquad, findPlayerRegistration } from '../utils';
+import { MediaImage } from './MediaImage';
 
 export type PosterThemeId = 
   | 'INDEPENDENCE_DAY' 
@@ -504,7 +505,7 @@ export const TeamPosterModal: React.FC<Props> = ({
                 {/* Team Logo & Name Header */}
                 <div className="flex items-center justify-center gap-3.5 mt-1">
                   {currentTeam?.logoUrl ? (
-                    <img 
+                    <MediaImage 
                       src={currentTeam.logoUrl} 
                       alt={currentTeam.name} 
                       crossOrigin="anonymous"
@@ -545,7 +546,7 @@ export const TeamPosterModal: React.FC<Props> = ({
                         <div className="relative mb-1.5 shrink-0">
                           <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden border-2 bg-slate-200 shadow-md flex items-center justify-center ${activeTheme.avatarRing}`}>
                             {player.photoUrl ? (
-                              <img 
+                              <MediaImage 
                                 src={player.photoUrl} 
                                 alt={player.name} 
                                 crossOrigin="anonymous"
@@ -602,7 +603,7 @@ export const TeamPosterModal: React.FC<Props> = ({
               <div className={`relative z-10 py-3.5 px-6 flex items-center justify-between text-[10px] font-black tracking-widest uppercase mt-auto ${activeTheme.footerBg}`}>
                 <div className="flex items-center gap-2">
                   {systemLogoUrl ? (
-                    <img src={systemLogoUrl} alt="SM Sports" crossOrigin="anonymous" className="h-4 object-contain" />
+                    <MediaImage src={systemLogoUrl} alt="SM Sports" crossOrigin="anonymous" className="h-4 object-contain" />
                   ) : null}
                   <span>Designed by <strong className="text-amber-400">SM SPORTS</strong></span>
                 </div>

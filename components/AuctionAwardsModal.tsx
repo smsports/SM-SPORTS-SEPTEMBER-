@@ -9,6 +9,7 @@ import {
     Sparkles, Shield, Users, TrendingUp, DollarSign, Award,
     CheckCircle2, RefreshCw, ChevronRight, Star, Flame, BarChart3
 } from 'lucide-react';
+import { MediaImage } from './MediaImage';
 
 interface Props {
     isOpen: boolean;
@@ -477,7 +478,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                                 <div className="relative shrink-0">
                                                     <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-amber-400 shadow-xl bg-zinc-800">
                                                         {mostExpensive.player?.photoUrl ? (
-                                                            <img 
+                                                            <MediaImage 
                                                                 src={mostExpensive.player.photoUrl} 
                                                                 alt={mostExpensive.player.name}
                                                                 referrerPolicy="no-referrer"
@@ -508,7 +509,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                                     {mostExpensive.team && (
                                                         <div className="flex items-center gap-2 mt-2">
                                                             {mostExpensive.team.logoUrl ? (
-                                                                <img src={mostExpensive.team.logoUrl} className="w-5 h-5 rounded-full object-contain" alt="Team" referrerPolicy="no-referrer" />
+                                                                <MediaImage src={mostExpensive.team.logoUrl} className="w-5 h-5 rounded-full object-contain" alt="Team" referrerPolicy="no-referrer" />
                                                             ) : null}
                                                             <span className="text-[10px] font-black uppercase tracking-wider text-amber-500">
                                                                 Won by {mostExpensive.team.name}
@@ -563,7 +564,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                                 <div className="relative shrink-0">
                                                     <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-emerald-400 shadow-xl bg-zinc-800">
                                                         {bestValuePick.player?.photoUrl ? (
-                                                            <img 
+                                                            <MediaImage 
                                                                 src={bestValuePick.player.photoUrl} 
                                                                 alt={bestValuePick.player.name}
                                                                 referrerPolicy="no-referrer"
@@ -593,7 +594,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                                     {bestValuePick.team && (
                                                         <div className="flex items-center gap-2 mt-2">
                                                             {bestValuePick.team.logoUrl ? (
-                                                                <img src={bestValuePick.team.logoUrl} className="w-5 h-5 rounded-full object-contain" alt="Team" referrerPolicy="no-referrer" />
+                                                                <MediaImage src={bestValuePick.team.logoUrl} className="w-5 h-5 rounded-full object-contain" alt="Team" referrerPolicy="no-referrer" />
                                                             ) : null}
                                                             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                                                                 Signed by {bestValuePick.team.name}
@@ -648,7 +649,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                                 <div className="relative shrink-0">
                                                     <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-blue-400 shadow-xl bg-white p-2 flex items-center justify-center">
                                                         {smartestSpender.team?.logoUrl ? (
-                                                            <img 
+                                                            <MediaImage 
                                                                 src={smartestSpender.team.logoUrl} 
                                                                 alt={smartestSpender.team.name}
                                                                 referrerPolicy="no-referrer"
@@ -722,7 +723,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                                 <div className="relative shrink-0">
                                                     <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-purple-400 shadow-xl bg-zinc-800">
                                                         {fastestDeal.player?.photoUrl ? (
-                                                            <img 
+                                                            <MediaImage 
                                                                 src={fastestDeal.player.photoUrl} 
                                                                 alt={fastestDeal.player.name}
                                                                 referrerPolicy="no-referrer"
@@ -752,7 +753,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                                     {fastestDeal.team && (
                                                         <div className="flex items-center gap-2 mt-2">
                                                             {fastestDeal.team.logoUrl ? (
-                                                                <img src={fastestDeal.team.logoUrl} className="w-5 h-5 rounded-full object-contain" alt="Team" referrerPolicy="no-referrer" />
+                                                                <MediaImage src={fastestDeal.team.logoUrl} className="w-5 h-5 rounded-full object-contain" alt="Team" referrerPolicy="no-referrer" />
                                                             ) : null}
                                                             <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400">
                                                                 Won by {fastestDeal.team.name}
@@ -790,7 +791,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                             }`}>
                                 <div className="flex items-center gap-2">
                                     {systemLogoUrl ? (
-                                        <img src={systemLogoUrl} alt="SM Sports" className="h-4 object-contain" referrerPolicy="no-referrer" />
+                                        <MediaImage src={systemLogoUrl} alt="SM Sports" className="h-4 object-contain" referrerPolicy="no-referrer" />
                                     ) : null}
                                     <span>Powered by <strong className="text-amber-500">SM SPORTS</strong></span>
                                 </div>
@@ -844,7 +845,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
 
                                                     <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-zinc-800">
                                                         {player.photoUrl ? (
-                                                            <img src={player.photoUrl} alt={player.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                                            <MediaImage src={player.photoUrl} alt={player.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                                         ) : (
                                                             <div className="w-full h-full flex items-center justify-center font-bold text-xs text-gray-400">
                                                                 {player.name.charAt(0)}
@@ -910,7 +911,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                             <div className="flex items-center gap-3 min-w-0">
                                                 <div className="w-12 h-12 rounded-xl bg-white p-1 border border-gray-200 flex items-center justify-center shrink-0">
                                                     {t.team.logoUrl ? (
-                                                        <img src={t.team.logoUrl} alt={t.team.name} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                                                        <MediaImage src={t.team.logoUrl} alt={t.team.name} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
                                                     ) : (
                                                         <span className="font-black text-blue-600">{t.team.name.charAt(0)}</span>
                                                     )}
@@ -987,7 +988,7 @@ export const AuctionAwardsModal: React.FC<Props> = ({
                                             <div className="flex items-center gap-3.5 min-w-0">
                                                 <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-200 shrink-0 bg-zinc-800">
                                                     {item.player.photoUrl ? (
-                                                        <img src={item.player.photoUrl} alt={item.player.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                                        <MediaImage src={item.player.photoUrl} alt={item.player.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center font-bold text-xs text-emerald-400">
                                                             {item.player.name.charAt(0)}

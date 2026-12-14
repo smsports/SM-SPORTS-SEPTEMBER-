@@ -10,6 +10,7 @@ import { SpinWheelBroadcastOverlay } from '../components/SpinWheelBroadcastOverl
 import CategoryDraftBoard from '../components/DraftBoard/CategoryDraftBoard';
 import { getDraftTheme } from '../utils/draftThemes';
 import { playSoldSound, playUnsoldSoundTrack, mergeCustomAudioConfig } from '../utils/draftAudio';
+import { MediaImage } from '../components/MediaImage';
 
 interface OverlayState {
     player: Player | null;
@@ -63,7 +64,7 @@ const TopCenterLogo = React.memo(({ tournamentName, systemLogoUrl }: { tournamen
 const SponsorLogo = React.memo(({ show, currentSponsor, sponsorsCount }: { show: boolean, currentSponsor: any, sponsorsCount: number }) => (
     show && sponsorsCount > 0 && currentSponsor && (
         <div className="absolute top-6 right-6 w-40 h-24 bg-white/90 backdrop-blur rounded-xl shadow-lg p-2 flex items-center justify-center z-50 border-2 border-white/20 overflow-hidden">
-             <img src={currentSponsor.imageUrl} className="max-w-full max-h-full object-contain transition-opacity duration-500" alt="Sponsor" />
+             <MediaImage src={currentSponsor.imageUrl} className="max-w-full max-h-full object-contain transition-opacity duration-500" alt="Sponsor" />
         </div>
     )
 ));
@@ -110,7 +111,7 @@ const IPLTicker = React.memo(({ teams, systemLogoUrl }: { teams: Team[], systemL
                            <>
                                <div className="flex items-center gap-3 italic">
                                    <div className="bg-white p-1 rounded-full shadow-lg">
-                                       <img src={t.logoUrl} className="w-4 h-4 object-contain" />
+                                       <MediaImage src={t.logoUrl} className="w-4 h-4 object-contain" />
                                    </div>
                                    <span className="text-white font-black text-xs uppercase tracking-tighter">{t.name}</span>
                                </div>
@@ -145,7 +146,7 @@ const IPLTicker = React.memo(({ teams, systemLogoUrl }: { teams: Team[], systemL
                     <span className="text-[8px] font-black text-[#fbbf24] uppercase tracking-[0.2em] italic leading-none">Live Auction</span>
                     <span className="text-[8px] font-black text-white/20 uppercase tracking-[0.2em] italic leading-none mt-0.5">VERSION 2.0</span>
                 </div>
-                {systemLogoUrl && <img src={systemLogoUrl} className="h-6 object-contain opacity-50 contrast-125" />}
+                {systemLogoUrl && <MediaImage src={systemLogoUrl} className="h-6 object-contain opacity-50 contrast-125" />}
             </div>
         </div>
     );
@@ -418,7 +419,7 @@ const OBSOverlay: React.FC = () => {
                 <div className="flex flex-col gap-8">
                     <div className="flex items-center justify-between bg-white/5 p-6 rounded-3xl border border-white/10">
                         <div className="flex items-center gap-6">
-                            {team.logoUrl ? <img src={team.logoUrl} className="w-20 h-20 rounded-2xl bg-white p-1.5 object-contain shadow-xl" /> : <div className="w-20 h-20 bg-cyan-600 rounded-2xl flex items-center justify-center text-4xl font-black text-white">{team.name.charAt(0)}</div>}
+                            {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-20 h-20 rounded-2xl bg-white p-1.5 object-contain shadow-xl" /> : <div className="w-20 h-20 bg-cyan-600 rounded-2xl flex items-center justify-center text-4xl font-black text-white">{team.name.charAt(0)}</div>}
                             <div>
                                 <h3 className="text-2xl font-black text-white uppercase tracking-tighter italic">{team.name}</h3>
                                 <p className="text-cyan-400/60 font-black text-[10px] uppercase tracking-widest mt-1">SQUAD ROSTER • {team.players.length} PLAYERS</p>
@@ -435,7 +436,7 @@ const OBSOverlay: React.FC = () => {
                                 {!(state.hidePlayerNumbers || state.draftBoardState?.hidePlayerNumbers) && (
                                     <div className="w-10 h-10 rounded-xl bg-cyan-500 text-black flex items-center justify-center font-black text-sm italic shadow-lg group-hover:rotate-6 transition-transform">#{i+1}</div>
                                 )}
-                                <img src={p.photoUrl} className="w-12 h-12 rounded-xl object-cover border border-white/10" alt={p.name} />
+                                <MediaImage src={p.photoUrl} className="w-12 h-12 rounded-xl object-cover border border-white/10" alt={p.name} />
                                 <div className="min-w-0 flex-1">
                                     <p className="text-white font-black text-sm truncate uppercase tracking-tight italic">{p.name}</p>
                                     <div className="flex items-center gap-2">
@@ -470,7 +471,7 @@ const OBSOverlay: React.FC = () => {
                                 <div className={`text-5xl font-black italic w-16 text-center ${i === 0 ? 'text-yellow-400 drop-shadow-[0_0_15px_rgba(234,179,8,0.5)]' : i === 1 ? 'text-slate-300' : i === 2 ? 'text-orange-400' : 'text-slate-600'}`}>#{i + 1}</div>
                                 <div className="relative">
                                     <div className="absolute inset-[-4px] bg-cyan-500 blur-xl opacity-0 group-hover:opacity-20 transition-opacity"></div>
-                                    <img src={p.photoUrl} className="w-20 h-20 rounded-2xl object-cover border-2 border-white/20 shadow-xl relative z-10"/>
+                                    <MediaImage src={p.photoUrl} className="w-20 h-20 rounded-2xl object-cover border-2 border-white/20 shadow-xl relative z-10"/>
                                 </div>
                                 <div>
                                     <p className="text-white font-black text-3xl leading-none mb-2 uppercase tracking-tight italic group-hover:text-cyan-400 transition-colors">{p.name}</p>
@@ -507,7 +508,7 @@ const OBSOverlay: React.FC = () => {
                         <div key={team.id} className="flex justify-between items-center bg-white/5 p-6 rounded-[1.5rem] border border-white/5 relative overflow-hidden group hover:bg-white/10 transition-all">
                             <div className={`absolute left-0 top-0 h-full w-2 transition-colors ${i === 0 ? 'bg-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.5)]' : 'bg-cyan-500 shadow-[0_0_15px_rgba(6,182,212,0.5)]'}`}></div>
                             <div className="flex items-center gap-5 pl-4">
-                                {team.logoUrl ? <img src={team.logoUrl} className="w-14 h-14 object-contain bg-white rounded-xl p-1 shadow-lg group-hover:scale-110 transition-transform"/> : <div className="w-14 h-14 bg-slate-800 rounded-xl flex items-center justify-center font-black text-xl text-white italic">{team.name.charAt(0)}</div>}
+                                {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-14 h-14 object-contain bg-white rounded-xl p-1 shadow-lg group-hover:scale-110 transition-transform"/> : <div className="w-14 h-14 bg-slate-800 rounded-xl flex items-center justify-center font-black text-xl text-white italic">{team.name.charAt(0)}</div>}
                                 <div>
                                     <span className="text-white font-black text-lg uppercase tracking-tight block truncate max-w-[140px] italic">{team.name}</span>
                                     <span className="text-white/30 text-[8px] font-bold uppercase tracking-widest">{team.teamCode}</span>
@@ -531,7 +532,7 @@ const OBSOverlay: React.FC = () => {
                     {unsoldPlayers.map((p, i) => (
                         <div key={i} className="bg-slate-900/80 border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl group hover:border-red-500/50 transition-all">
                             <div className="h-48 relative overflow-hidden">
-                                <img src={p.photoUrl} className="w-full h-full object-cover grayscale transition-transform duration-500 group-hover:scale-110" />
+                                <MediaImage src={p.photoUrl} className="w-full h-full object-cover grayscale transition-transform duration-500 group-hover:scale-110" />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
                                 <div className="absolute top-4 left-4 bg-red-600 text-white px-3 py-1 rounded-lg text-[8px] font-black uppercase tracking-widest shadow-lg">UNSOLD</div>
                             </div>
@@ -625,7 +626,7 @@ const OBSOverlay: React.FC = () => {
                                         className="absolute top-1/2 -translate-y-1/2 right-0 z-0 bg-white p-3 rounded-[2.5rem] border-4 border-[#fbbf24] shadow-2xl w-40 h-40 flex items-center justify-center overflow-hidden"
                                     >
                                         <div className="absolute inset-0 bg-gradient-to-br from-black/5 to-transparent"></div>
-                                        <img src={bidder.logoUrl} className="w-full h-full object-contain p-2" alt="Bidder" />
+                                        <MediaImage src={bidder.logoUrl} className="w-full h-full object-contain p-2" alt="Bidder" />
                                     </motion.div>
                                 )}
                              </AnimatePresence>
@@ -640,7 +641,7 @@ const OBSOverlay: React.FC = () => {
                                 className="w-64 h-64 bg-gradient-to-b from-[#1e1b4b] to-[#0f172a] rounded-full border-[6px] border-[#fbbf24] shadow-[0_0_80px_rgba(251,191,36,0.3)] overflow-hidden relative z-10 p-1"
                              >
                                  <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/10 bg-slate-900">
-                                    <img src={player?.photoUrl} className="w-full h-full object-cover object-top" alt={player?.name} />
+                                    <MediaImage src={player?.photoUrl} className="w-full h-full object-cover object-top" alt={player?.name} />
                                  </div>
                                  {status === 'UNSOLD' && (
                                      <div className="absolute inset-0 bg-red-600/70 backdrop-blur-md flex items-center justify-center">
@@ -736,7 +737,7 @@ const OBSOverlay: React.FC = () => {
                                             className="grid grid-cols-[2fr_1.5fr_1fr] p-3 px-4 items-center bg-black/40 border-b border-white/5 group hover:bg-[#fbbf24]/5 transition-colors"
                                          >
                                              <div className="flex items-center gap-3">
-                                                 <img src={t.logoUrl} className="w-5 h-5 object-contain bg-white rounded-full p-0.5" />
+                                                 <MediaImage src={t.logoUrl} className="w-5 h-5 object-contain bg-white rounded-full p-0.5" />
                                                  <span className="text-white font-black text-xs uppercase tracking-tighter truncate italic">{t.name}</span>
                                              </div>
                                              <span className="text-[#fbbf24] font-black text-sm text-right tabular-nums italic">
@@ -791,7 +792,7 @@ const OBSOverlay: React.FC = () => {
                                             className="grid grid-cols-[3fr_1.5fr] p-3 px-4 items-center bg-black/40 border-b border-white/5 group"
                                          >
                                              <div className="flex items-center gap-3">
-                                                 <img src={p.photoUrl} className="w-6 h-6 rounded object-cover border border-white/10" />
+                                                 <MediaImage src={p.photoUrl} className="w-6 h-6 rounded object-cover border border-white/10" />
                                                  <span className="text-white font-black text-xs uppercase tracking-tighter truncate italic">{p.name}</span>
                                              </div>
                                              <span className="text-[#fbbf24] font-black text-xs text-right tabular-nums italic">
@@ -842,7 +843,7 @@ const OBSOverlay: React.FC = () => {
                                                 transition={{ delay: 0.2 }}
                                                 className="bg-white p-2 rounded-2xl shadow-xl border-4 border-[#fbbf24] w-24 h-24 flex items-center justify-center shrink-0"
                                             >
-                                                <img src={bidder?.logoUrl} className="w-full h-full object-contain" />
+                                                <MediaImage src={bidder?.logoUrl} className="w-full h-full object-contain" />
                                             </motion.div>
                                             <div className="flex flex-col">
                                                 <span className="text-[#fbbf24] text-xs font-black uppercase tracking-[0.4em] mb-1 italic">Sold To</span>
@@ -939,7 +940,7 @@ const OBSOverlay: React.FC = () => {
                                 
                                 {/* Photo Container */}
                                 <div className="h-[320px] w-full bg-slate-950 relative overflow-hidden">
-                                    <img src={player.photoUrl} className="w-full h-full object-cover object-top" />
+                                    <MediaImage src={player.photoUrl} className="w-full h-full object-cover object-top" />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-transparent to-transparent"></div>
                                     
                                     {isUnsold && (
@@ -973,7 +974,7 @@ const OBSOverlay: React.FC = () => {
                                             isPurple ? 'border-[#00E5FF]' : 'border-[#00C853]'
                                         } flex items-center justify-center overflow-hidden z-20`}>
                                             {bidder.logoUrl ? (
-                                                <img src={bidder.logoUrl} className="w-full h-full object-contain" />
+                                                <MediaImage src={bidder.logoUrl} className="w-full h-full object-contain" />
                                             ) : (
                                                 <div className="w-full h-full bg-slate-800 flex items-center justify-center font-black text-2xl text-white">
                                                     {bidder.name.charAt(0)}
@@ -1047,7 +1048,7 @@ const OBSOverlay: React.FC = () => {
                         {/* Center Box */}
                         <div className="shrink-0 flex flex-col items-center relative z-20 -mb-4 mx-2">
                             <div className={`w-56 h-56 rounded-full border-[6px] ${isPurple ? 'border-[#00E5FF]' : 'border-[#00C853]'} ${isPurple ? 'bg-[#2A0A5E]' : 'bg-[#101820]'} shadow-[0_0_30px_rgba(0,0,0,0.5)] overflow-hidden relative z-10`}>
-                                <img src={player?.photoUrl} alt={player?.name} className="w-full h-full object-cover object-top" />
+                                <MediaImage src={player?.photoUrl} alt={player?.name} className="w-full h-full object-cover object-top" />
                                 {isUnsold && (
                                     <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-[2px] rounded-full">
                                         <span className="font-black text-3xl uppercase -rotate-12 border-4 px-3 py-1 tracking-wider shadow-xl text-red-500 border-red-500">UNSOLD</span>
@@ -1115,7 +1116,7 @@ const OBSOverlay: React.FC = () => {
                             {bidder && !isSoldOrUnsold && (
                                 <div className="absolute bottom-6 right-8 z-30">
                                     <div className={`w-28 h-28 bg-white rounded-full shadow-2xl border-4 ${isPurple ? 'border-[#00E5FF]' : 'border-[#00C853]'} p-2 flex items-center justify-center transform hover:scale-105 transition-transform overflow-hidden font-sans`}>
-                                        {bidder.logoUrl ? <img src={bidder.logoUrl} className="w-full h-full object-contain" /> : <span className="text-4xl font-bold text-gray-300">?</span>}
+                                        {bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-full h-full object-contain" /> : <span className="text-4xl font-bold text-gray-300">?</span>}
                                     </div>
                                 </div>
                             )}
@@ -1124,8 +1125,8 @@ const OBSOverlay: React.FC = () => {
                 </div>
             );
         })()}
-        {layout === 'MINIMAL' && <div className="min-h-screen w-full relative"><div className="absolute bottom-12 left-0 right-0 flex justify-center"><div className="bg-gradient-to-r from-indigo-900 to-blue-900 backdrop-blur-md rounded-full px-6 py-2 flex items-center gap-6 border-2 border-cyan-500 shadow-xl"><div className="flex items-center gap-3"><img src={player?.photoUrl} className="w-12 h-12 rounded-full border-2 border-white object-cover" /><div><h1 className="text-white font-bold text-lg leading-none">{player?.name}</h1><span className="text-xs text-cyan-400 uppercase font-bold">{player?.category}</span></div></div><div className="w-px h-8 bg-white/20"></div><div className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-green-400" /><span className="text-3xl font-black text-white tabular-nums">{bid.toLocaleString()}</span></div>{bidder && (<><div className="w-px h-8 bg-white/20"></div><div className="flex items-center gap-2">{bidder.logoUrl && <img src={bidder.logoUrl} className="w-8 h-8 object-contain bg-white rounded-full p-0.5" />}<span className="text-white font-bold">{bidder.name}</span></div></>)}{status !== 'LIVE' && (<div className={`px-3 py-1 rounded-full font-bold text-xs ${status === 'SOLD' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>{status}</div>)}</div></div></div>}
-        {layout === 'VERTICAL' && <div className="min-h-screen w-full relative"><div className="absolute top-0 right-0 h-full w-[300px] bg-gradient-to-b from-indigo-900 to-slate-900 border-l-4 border-cyan-500 flex flex-col p-6 shadow-2xl"><div className="bg-white/10 rounded-full p-2 mb-4 flex justify-center mx-auto w-36 h-36 border-4 border-cyan-500 relative"><img src={player?.photoUrl} className="w-full h-full rounded-full object-cover" /></div><h1 className="text-white text-2xl font-black text-center mb-1 leading-tight">{player?.name}</h1><p className="text-cyan-400 text-center text-sm font-bold uppercase mb-6 tracking-widest">{player?.role || player?.speciality || player?.category}</p><div className="bg-white/10 p-4 rounded-xl text-center mb-6 border border-white/20"><p className="text-gray-300 text-xs uppercase mb-1 font-bold">Current Bid</p><p className="text-4xl font-black text-white">{bid.toLocaleString()}</p></div>{bidder ? (<div className="bg-indigo-800 p-4 rounded-xl border border-indigo-600"><p className="text-xs text-gray-300 uppercase mb-2 font-bold">Highest Bidder</p><div className="flex items-center gap-3">{bidder.logoUrl ? <img src={bidder.logoUrl} className="w-10 h-10 rounded-full bg-white p-0.5"/> : <div className="w-10 h-10 bg-gray-600 rounded-full"/>}<p className="font-bold text-white leading-tight">{bidder.name}</p></div></div>) : (<div className="text-center text-gray-500 italic mt-4">Waiting for bids...</div>)}<div className="mt-auto">{status === 'SOLD' && <div className="bg-green-600 text-white text-center py-2 font-black text-xl rounded uppercase animate-pulse shadow-lg">SOLD</div>}{status === 'UNSOLD' && <div className="bg-red-600 text-white text-center py-2 font-black text-xl rounded uppercase shadow-lg">UNSOLD</div>}</div></div></div>}
+        {layout === 'MINIMAL' && <div className="min-h-screen w-full relative"><div className="absolute bottom-12 left-0 right-0 flex justify-center"><div className="bg-gradient-to-r from-indigo-900 to-blue-900 backdrop-blur-md rounded-full px-6 py-2 flex items-center gap-6 border-2 border-cyan-500 shadow-xl"><div className="flex items-center gap-3"><MediaImage src={player?.photoUrl} className="w-12 h-12 rounded-full border-2 border-white object-cover" /><div><h1 className="text-white font-bold text-lg leading-none">{player?.name}</h1><span className="text-xs text-cyan-400 uppercase font-bold">{player?.category}</span></div></div><div className="w-px h-8 bg-white/20"></div><div className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-green-400" /><span className="text-3xl font-black text-white tabular-nums">{bid.toLocaleString()}</span></div>{bidder && (<><div className="w-px h-8 bg-white/20"></div><div className="flex items-center gap-2">{bidder.logoUrl && <MediaImage src={bidder.logoUrl} className="w-8 h-8 object-contain bg-white rounded-full p-0.5" />}<span className="text-white font-bold">{bidder.name}</span></div></>)}{status !== 'LIVE' && (<div className={`px-3 py-1 rounded-full font-bold text-xs ${status === 'SOLD' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>{status}</div>)}</div></div></div>}
+        {layout === 'VERTICAL' && <div className="min-h-screen w-full relative"><div className="absolute top-0 right-0 h-full w-[300px] bg-gradient-to-b from-indigo-900 to-slate-900 border-l-4 border-cyan-500 flex flex-col p-6 shadow-2xl"><div className="bg-white/10 rounded-full p-2 mb-4 flex justify-center mx-auto w-36 h-36 border-4 border-cyan-500 relative"><MediaImage src={player?.photoUrl} className="w-full h-full rounded-full object-cover" /></div><h1 className="text-white text-2xl font-black text-center mb-1 leading-tight">{player?.name}</h1><p className="text-cyan-400 text-center text-sm font-bold uppercase mb-6 tracking-widest">{player?.role || player?.speciality || player?.category}</p><div className="bg-white/10 p-4 rounded-xl text-center mb-6 border border-white/20"><p className="text-gray-300 text-xs uppercase mb-1 font-bold">Current Bid</p><p className="text-4xl font-black text-white">{bid.toLocaleString()}</p></div>{bidder ? (<div className="bg-indigo-800 p-4 rounded-xl border border-indigo-600"><p className="text-xs text-gray-300 uppercase mb-2 font-bold">Highest Bidder</p><div className="flex items-center gap-3">{bidder.logoUrl ? <MediaImage src={bidder.logoUrl} className="w-10 h-10 rounded-full bg-white p-0.5"/> : <div className="w-10 h-10 bg-gray-600 rounded-full"/>}<p className="font-bold text-white leading-tight">{bidder.name}</p></div></div>) : (<div className="text-center text-gray-500 italic mt-4">Waiting for bids...</div>)}<div className="mt-auto">{status === 'SOLD' && <div className="bg-green-600 text-white text-center py-2 font-black text-xl rounded uppercase animate-pulse shadow-lg">SOLD</div>}{status === 'UNSOLD' && <div className="bg-red-600 text-white text-center py-2 font-black text-xl rounded uppercase shadow-lg">UNSOLD</div>}</div></div></div>}
         
         {layout === 'ADVAYA' && (
             <div className="min-h-screen w-full relative font-sans overflow-hidden bg-transparent flex items-center justify-center">
@@ -1166,7 +1167,7 @@ const OBSOverlay: React.FC = () => {
                             {/* Central Middle Layout - Advaya */}
                             <div className="advaya-border-glow p-1 rounded-full shadow-[0_0_100px_rgba(250,204,21,0.15)] relative">
                                 <div className="w-64 h-64 rounded-full overflow-hidden border-4 border-yellow-500 bg-black p-1">
-                                    <img src={player?.photoUrl} className="w-full h-full object-cover object-top" />
+                                    <MediaImage src={player?.photoUrl} className="w-full h-full object-cover object-top" />
                                 </div>
                                 {status === 'UNSOLD' && (
                                     <div className="absolute inset-0 bg-red-600/60 backdrop-blur-sm rounded-full flex items-center justify-center border-4 border-red-600">
@@ -1207,7 +1208,7 @@ const OBSOverlay: React.FC = () => {
                                                 <div className="flex flex-col items-center">
                                                     <span className="text-yellow-500/40 text-[10px] font-black uppercase tracking-widest mb-1">Leader</span>
                                                     <div className="flex items-center gap-3">
-                                                       {bidder.logoUrl && <img src={bidder.logoUrl} className="w-8 h-8 object-contain bg-white rounded-full p-1 shadow-md" />}
+                                                       {bidder.logoUrl && <MediaImage src={bidder.logoUrl} className="w-8 h-8 object-contain bg-white rounded-full p-1 shadow-md" />}
                                                        <span className="text-white font-black text-3xl italic tracking-tighter uppercase">{bidder.name}</span>
                                                     </div>
                                                 </div>
@@ -1233,7 +1234,7 @@ const OBSOverlay: React.FC = () => {
                                 <div className="absolute top-0 right-0 w-64 h-full bg-gradient-to-l from-yellow-500/10 to-transparent pointer-events-none"></div>
                                 <div className="flex items-center gap-8">
                                     <div className="bg-white p-3 rounded-2xl border-4 border-yellow-500 w-24 h-24 flex items-center justify-center shrink-0 shadow-2xl">
-                                        <img src={bidder.logoUrl} className="w-full h-full object-contain" />
+                                        <MediaImage src={bidder.logoUrl} className="w-full h-full object-contain" />
                                     </div>
                                     <div className="flex flex-col">
                                         <span className="text-yellow-500 font-black text-xl italic skew-x-[-12deg] tracking-widest mb-1 uppercase">SOLD TO</span>
@@ -1289,7 +1290,7 @@ const OBSOverlay: React.FC = () => {
                                 <div className="flex items-center gap-8">
                                     <div className="w-24 h-24 bg-white/95 rounded-2xl p-2 border-4 border-amber-500 flex items-center justify-center shadow-2xl shrink-0">
                                          {activeAlert.teamLogo ? (
-                                             <img src={activeAlert.teamLogo} className="w-full h-full object-contain" alt="" />
+                                             <MediaImage src={activeAlert.teamLogo} className="w-full h-full object-contain" alt="" />
                                          ) : (
                                              <div className="w-full h-full bg-blue-900 rounded-xl flex items-center justify-center text-4xl font-extrabold text-white">{activeAlert.teamName?.charAt(0)}</div>
                                          )}

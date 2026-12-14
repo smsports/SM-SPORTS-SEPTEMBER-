@@ -12,6 +12,7 @@ import {
     Trash2, Timer, Layers, EyeOff, Ban, X, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { DRAFT_THEMES, DraftThemeKey, getDraftTheme } from '../../utils/draftThemes';
+import { MediaImage } from '../MediaImage';
 
 interface Props {
     draftState: DraftBoardState;
@@ -1539,7 +1540,7 @@ export const DraftAdminControls: React.FC<Props> = ({
                                                 }`}
                                             >
                                                 {t.logoUrl ? (
-                                                    <img src={t.logoUrl} alt="" className="w-3.5 h-3.5 rounded-full object-contain bg-white" />
+                                                    <MediaImage src={t.logoUrl} alt="" className="w-3.5 h-3.5 rounded-full object-contain bg-white" />
                                                 ) : null}
                                                 <span className="truncate max-w-[100px]">{t.name}</span>
                                             </button>

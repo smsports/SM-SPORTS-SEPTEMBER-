@@ -4,6 +4,7 @@ import { useAuction } from '../hooks/useAuction';
 import { useTheme } from '../contexts/ThemeContext';
 import { Wallet, Users, Gavel } from 'lucide-react';
 import { calculateMaxBid } from '../utils';
+import { MediaImage } from './MediaImage';
 
 interface Props {
     team: Team;
@@ -79,7 +80,7 @@ const TeamStatusCard: React.FC<Props> = ({ team }) => {
                 <div className="flex items-center min-w-0">
                     <div className={`w-10 h-10 rounded-xl border p-1 shadow-inner flex items-center justify-center shrink-0 mr-3 ${isDark ? 'bg-zinc-900 border-accent/20' : 'bg-gray-50 border-blue-500/20'}`}>
                         {team.logoUrl ? (
-                            <img src={team.logoUrl} alt={team.name} className="max-w-full max-h-full object-contain" />
+                            <MediaImage src={team.logoUrl} alt={team.name} className="max-w-full max-h-full object-contain" />
                         ) : (
                             <span className={`text-xs font-black ${isDark ? 'text-accent' : 'text-blue-600'}`}>{team.name.charAt(0)}</span>
                         )}

@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Player, Team, AuctionCategory, DraftBoardState, DraftPickHistory } from '../../types';
 import { Trophy, Check, User } from 'lucide-react';
 import { getDraftTheme } from '../../utils/draftThemes';
+import { MediaImage } from '../MediaImage';
 
 interface Props {
     players: Player[];
@@ -195,7 +196,7 @@ export const ProjectorFitBoard: React.FC<Props> = ({
                 {/* HERO PHOTO AREA: Full uncropped photo with object-contain */}
                 <div className="relative flex-1 min-h-0 w-full rounded-md overflow-hidden bg-zinc-950 flex items-center justify-center">
                     {hasValidPhoto ? (
-                        <img 
+                        <MediaImage 
                             src={player.photoUrl} 
                             alt={player.name} 
                             className={`w-full h-full object-contain filter contrast-105 transition-opacity ${
@@ -250,7 +251,7 @@ export const ProjectorFitBoard: React.FC<Props> = ({
                             {soldTeamName && (
                                 <div className="mt-[5%] flex flex-col items-center justify-center gap-[3%] max-w-full px-1">
                                     {!isUltraDense && (soldTeamLogo ? (
-                                        <img 
+                                        <MediaImage 
                                             src={soldTeamLogo} 
                                             alt="" 
                                             style={{ width: 'clamp(12px, 22cqmin, 38px)', height: 'clamp(12px, 22cqmin, 38px)' }}
@@ -523,7 +524,7 @@ export const ProjectorFitBoard: React.FC<Props> = ({
                                                 </span>
                                             )}
                                             {player.photoUrl ? (
-                                                <img 
+                                                <MediaImage 
                                                     src={player.photoUrl} 
                                                     alt="" 
                                                     className="w-8 h-8 rounded-lg object-contain bg-zinc-950 shrink-0 border border-zinc-700 shadow" 
@@ -552,7 +553,7 @@ export const ProjectorFitBoard: React.FC<Props> = ({
                                                         SOLD
                                                     </span>
                                                     {teamLogo && (
-                                                        <img src={teamLogo} alt="" className="w-5 h-5 rounded-full object-contain bg-white p-0.5 shrink-0 shadow" />
+                                                        <MediaImage src={teamLogo} alt="" className="w-5 h-5 rounded-full object-contain bg-white p-0.5 shrink-0 shadow" />
                                                     )}
                                                     <span className="text-xs font-black uppercase text-amber-300 truncate drop-shadow">
                                                         {soldTeam}

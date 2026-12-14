@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { Match, InningsState, BatsmanStats, BowlerStats, ScoringAsset, OverlayView, OverlayAnimation, DecisionStatus, Team, Player, ScoreboardTheme } from '../types';
 import { ArrowLeft, Trophy, Users, RotateCcw, Save, Loader2, Undo2, CheckSquare, Square, Palette, ChevronDown, RefreshCw, Trash2, Check, Plus, Monitor, Play, Zap, Info, UserPlus, AlignLeft, ShieldCheck, MoreHorizontal, Settings, HelpCircle, XCircle, UserMinus, Layout, Image as ImageIcon, Globe, User, Star, BarChart2, AlertTriangle, CheckCircle, X } from 'lucide-react';
 import { useAuction } from '../hooks/useAuction';
+import { MediaImage } from '../components/MediaImage';
 
 const MatchScorer: React.FC = () => {
     const { matchId } = useParams<{ matchId: string }>();
@@ -478,7 +479,7 @@ const MatchScorer: React.FC = () => {
                         </button>
                         {[...globalAssets, ...localAssets].map(asset => (
                             <button key={asset.id} onClick={() => updateOverlay({ backgroundGraphicUrl: asset.url })} className={`group aspect-video rounded-2xl border-2 overflow-hidden relative transition-all active:scale-95 ${match.overlay?.backgroundGraphicUrl === asset.url ? 'border-emerald-500 ring-4 ring-emerald-500/20' : 'border-white/5 hover:border-white/20'}`}>
-                                <img src={asset.url} className="w-full h-full object-cover" />
+                                <MediaImage src={asset.url} className="w-full h-full object-cover" />
                                 <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                     <span className="text-[7px] font-black text-white uppercase text-center p-2 leading-none">{asset.name}</span>
                                 </div>

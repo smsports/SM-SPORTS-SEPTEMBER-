@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import CategoryDraftBoard from '../components/DraftBoard/CategoryDraftBoard';
+import { MediaImage } from '../components/MediaImage';
 
 const CuratorPortal: React.FC = () => {
     const { id: auctionId } = useParams<{ id: string }>();
@@ -445,15 +446,12 @@ const CuratorPortal: React.FC = () => {
                                         {/* Player Mugshot Avatar preview */}
                                         <div className="relative group flex-shrink-0">
                                             <div className="absolute -inset-1 bg-gradient-to-r from-amber-500 to-yellow-500 rounded-2xl blur opacity-25 group-hover:opacity-40 transition duration-1000"></div>
-                                            <img 
+                                            <MediaImage 
                                                 src={currentPlayer.photoUrl || null} 
+                                                fallbackSrc={`https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(currentPlayer.name)}`}
                                                 alt={currentPlayer.name} 
                                                 className={`relative w-32 h-32 rounded-2xl border-2 object-cover shadow-lg ${isDark ? 'border-zinc-800' : 'border-slate-100'}`}
                                                 referrerPolicy="no-referrer"
-                                                onError={(e) => {
-                                                    // Fallback placeholder image or default state
-                                                    (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(currentPlayer.name)}`;
-                                                }}
                                             />
                                             {(currentPlayer as any).playerNumber && !(state.hidePlayerNumbers || state.draftBoardState?.hidePlayerNumbers) && (
                                                 <span className="absolute -bottom-2 -right-2 bg-blue-600 text-white font-black text-xs px-2 py-0.5 rounded-lg shadow-md border border-blue-500">
@@ -740,8 +738,9 @@ const CuratorPortal: React.FC = () => {
                                                     className="p-3.5 flex items-center justify-between gap-4"
                                                 >
                                                     <div className="flex items-center gap-3 min-w-0">
-                                                        <img 
+                                                        <MediaImage 
                                                             src={player.photoUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(player.name)}`} 
+                                                            fallbackSrc={`https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(player.name)}`}
                                                             className="w-10 h-10 rounded-xl object-cover border border-zinc-800/40"
                                                             alt={player.name}
                                                             referrerPolicy="no-referrer"

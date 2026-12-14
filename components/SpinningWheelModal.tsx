@@ -8,6 +8,7 @@ import {
   RotateCcw, Trash2, CheckCircle2, ChevronRight, Plus, ListPlus, Gift, FileText
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MediaImage } from './MediaImage';
 
 const SLICE_COLORS = [
   '#F59E0B', '#10B981', '#3B82F6', '#EC4899', 
@@ -682,7 +683,7 @@ export const SpinningWheelModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
                         <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
                           {team.logoUrl ? (
-                            <img src={team.logoUrl} alt={team.name} className="max-w-full max-h-full object-contain" />
+                            <MediaImage src={team.logoUrl} alt={team.name} className="max-w-full max-h-full object-contain" />
                           ) : (
                             <span className="text-xs font-black text-amber-400">{team.name.charAt(0)}</span>
                           )}
@@ -808,7 +809,7 @@ export const SpinningWheelModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
                         <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
                           {player.photoUrl ? (
-                            <img src={player.photoUrl} alt="" className="w-full h-full object-cover" />
+                            <MediaImage src={player.photoUrl} alt="" className="w-full h-full object-cover" />
                           ) : (
                             <User className="w-4 h-4 text-zinc-500" />
                           )}
@@ -1056,7 +1057,7 @@ export const SpinningWheelModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 <div className="flex flex-col items-center">
                   <div className="w-32 h-32 rounded-3xl bg-zinc-900 border-4 border-amber-500 p-3 shadow-2xl flex items-center justify-center mb-4 overflow-hidden">
                     {winner.logoUrl ? (
-                      <img src={winner.logoUrl} alt={winner.name} className="max-w-full max-h-full object-contain drop-shadow-lg" />
+                      <MediaImage src={winner.logoUrl} alt={winner.name} className="max-w-full max-h-full object-contain drop-shadow-lg" />
                     ) : (
                       <Trophy className="w-16 h-16 text-amber-400" />
                     )}
@@ -1077,7 +1078,7 @@ export const SpinningWheelModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 <div className="flex flex-col items-center">
                   <div className="w-32 h-32 rounded-3xl bg-zinc-900 border-4 border-amber-500 p-1.5 shadow-2xl flex items-center justify-center mb-4 overflow-hidden">
                     {winner.logoUrl ? (
-                      <img src={winner.logoUrl} alt={winner.name} className="w-full h-full object-cover rounded-2xl" />
+                      <MediaImage src={winner.logoUrl} alt={winner.name} className="w-full h-full object-cover rounded-2xl" />
                     ) : (
                       <User className="w-16 h-16 text-amber-400" />
                     )}

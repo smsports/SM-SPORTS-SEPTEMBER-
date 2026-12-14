@@ -405,14 +405,14 @@ const JerseyPreview = ({ name, number, auctionLogo, theme, season, viewMode = 'b
                     {/* Jersey Image Background */}
                     {jerseyUrl && (
                         <div className="absolute inset-0 z-0 flex items-center justify-center p-4">
-                            <img src={jerseyUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Jersey Base" />
+                            <MediaImage src={jerseyUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Jersey Base" />
                         </div>
                     )}
 
                     {/* Jersey Overlay Image - Put it above Name/Number for texture */}
                     {jerseyOverlayUrl && (
                         <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
-                            <img src={jerseyOverlayUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain pointer-events-none" alt="Jersey Overlay" />
+                            <MediaImage src={jerseyOverlayUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain pointer-events-none" alt="Jersey Overlay" />
                         </div>
                     )}
 
@@ -427,7 +427,7 @@ const JerseyPreview = ({ name, number, auctionLogo, theme, season, viewMode = 'b
                     {viewMode === 'back' ? (
                         <div className="absolute inset-0 flex flex-col items-center justify-center pt-16 font-sans z-[18]">
                             <motion.h4 
-                                key={name}
+                                key={`jersey-name-${name || ''}`}
                                 initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 className="text-3xl md:text-4xl font-black uppercase tracking-[0.2em] italic text-[#00FF41] mb-0 px-6 text-center"
@@ -436,7 +436,7 @@ const JerseyPreview = ({ name, number, auctionLogo, theme, season, viewMode = 'b
                             </motion.h4>
                             <div className="w-24 h-1 mt-2 mb-8 bg-[#00FF41]" />
                             <motion.div 
-                                key={number}
+                                key={`jersey-number-${number || ''}`}
                                 initial={{ scale: 0.5, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
                                 className="text-[9rem] md:text-[10rem] font-black leading-none tracking-tighter text-[#00FF41] font-sans italic"
@@ -458,12 +458,11 @@ const JerseyPreview = ({ name, number, auctionLogo, theme, season, viewMode = 'b
                             )}
 
                             {auctionLogo && (
-                                <motion.img 
-                                    initial={{ scale: 0.8, opacity: 0 }}
-                                    animate={{ scale: 1, opacity: 1 }}
+                                <MediaImage 
                                     src={auctionLogo} 
                                     referrerPolicy="no-referrer"
                                     className="w-28 h-28 object-contain drop-shadow-[0_0_20px_rgba(166,255,0,0.3)] mb-8 relative z-10" 
+                                    alt="Tournament Logo"
                                 />
                             )}
                             

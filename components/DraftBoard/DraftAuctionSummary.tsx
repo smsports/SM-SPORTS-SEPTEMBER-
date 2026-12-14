@@ -8,6 +8,7 @@ import { downloadMultiSheetStyledExcel, downloadStyledRegistrationExcel, StyledE
 import TeamPdfExportModal from '../TeamPdfExportModal';
 import TeamPhotoPdfExportModal from '../TeamPhotoPdfExportModal';
 import { SummaryExportHub } from '../SummaryExportHub';
+import { MediaImage } from '../MediaImage';
 
 interface Props {
     tournamentName?: string;
@@ -288,9 +289,9 @@ export const DraftAuctionSummary: React.FC<Props> = ({
                 {/* Left: Tournament Identity */}
                 <div className="flex items-center gap-3">
                     {auctionLogoUrl ? (
-                        <img src={auctionLogoUrl} alt="" className="w-10 h-10 rounded-xl object-contain bg-white p-1 border shadow" />
+                        <MediaImage src={auctionLogoUrl} alt="" className="w-10 h-10 rounded-xl object-contain bg-white p-1 border shadow" />
                     ) : systemLogoUrl ? (
-                        <img src={systemLogoUrl} alt="" className="h-9 w-auto object-contain" />
+                        <MediaImage src={systemLogoUrl} alt="" className="h-9 w-auto object-contain" />
                     ) : (
                         <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black shadow">
                             <Trophy className="w-6 h-6" />
@@ -404,7 +405,7 @@ export const DraftAuctionSummary: React.FC<Props> = ({
                             <div className="shrink-0 flex items-center justify-between pb-1.5 mb-1.5 border-b border-white/10 gap-1">
                                 <div className="flex items-center gap-2 min-w-0 pr-1">
                                     {team.logoUrl ? (
-                                        <img 
+                                        <MediaImage 
                                             src={team.logoUrl} 
                                             alt={team.name} 
                                             className="w-8 h-8 rounded-full object-contain bg-white p-0.5 border-2 border-amber-400/80 shrink-0 shadow-md" 
@@ -466,7 +467,7 @@ export const DraftAuctionSummary: React.FC<Props> = ({
                                                     </span>
                                                 )}
                                                 {player.photoUrl ? (
-                                                    <img 
+                                                    <MediaImage 
                                                         src={player.photoUrl} 
                                                         alt="" 
                                                         className="w-5 h-5 rounded-md object-cover border border-zinc-700 shrink-0" 

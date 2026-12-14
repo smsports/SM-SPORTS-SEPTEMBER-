@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { RecollectionForm, RecollectionResponse, RecollectionFormField } from '../types';
+import { MediaImage } from '../components/MediaImage';
 import { 
     Plus, 
     Trash2, 
@@ -461,7 +462,7 @@ const RecollectionManager: React.FC<{ embedded?: boolean }> = ({ embedded = fals
                                                                                 res.responses[field.id] ? (
                                                                                     <div className="flex items-center gap-4">
                                                                                         <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-blue-500/20 shadow-lg cursor-pointer transition-transform hover:scale-110 active:scale-95">
-                                                                                            <img src={res.responses[field.id]} className="w-full h-full object-cover" />
+                                                                                            <MediaImage src={res.responses[field.id]} className="w-full h-full object-cover" />
                                                                                         </div>
                                                                                         <a 
                                                                                             href={res.responses[field.id]} 

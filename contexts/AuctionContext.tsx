@@ -250,7 +250,18 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
 
         const unsubRegistrations = db.collection('auctions').doc(activeAuctionId).collection('registrations').onSnapshot(snap => {
-            const regs = snap.docs.map(d => ({ id: d.id, ...d.data() } as RegisteredPlayer));
+            const regs = snap.docs.map(d => {
+                const raw: any = d.data() || {};
+                const resolvedProfile = raw.profilePic || raw.photoUrl || raw.photo || '';
+                const resolvedPayment = raw.paymentScreenshot || raw.paymentScreenshotUrl || '';
+                return {
+                    ...raw,
+                    id: d.id,
+                    profilePic: resolvedProfile,
+                    photoUrl: raw.photoUrl || resolvedProfile,
+                    paymentScreenshot: resolvedPayment,
+                } as RegisteredPlayer;
+            });
             setState(prev => ({ ...prev, registrations: regs }));
         }, err => {
             console.error("Registrations Listener Error:", err);

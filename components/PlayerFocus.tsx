@@ -5,6 +5,7 @@ import { useAuction } from '../hooks/useAuction';
 import { useTheme } from '../contexts/ThemeContext';
 import { Globe, User, Tag } from 'lucide-react';
 import { getEffectiveBasePrice } from '../utils';
+import { MediaImage } from './MediaImage';
 
 interface PlayerFocusProps {
   player: Player;
@@ -57,7 +58,7 @@ const PlayerFocus: React.FC<PlayerFocusProps> = ({ player }) => {
             <div className="flex flex-col items-center text-center space-y-2 md:space-y-3 mb-2 shrink-0">
                 <div className="relative group">
                     <div className={`absolute -inset-1 rounded-full blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200 ${isDark ? 'bg-accent' : 'bg-blue-600'}`}></div>
-                    <img src={player.photoUrl || null} alt={player.name} className={`relative w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-full border-4 object-cover shadow-2xl transition-transform duration-500 group-hover:scale-105 ${isDark ? 'border-accent' : 'border-blue-600'}`} />
+                    <MediaImage src={player.photoUrl || null} alt={player.name} className={`relative w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-full border-4 object-cover shadow-2xl transition-transform duration-500 group-hover:scale-105 ${isDark ? 'border-accent' : 'border-blue-600'}`} />
                 </div>
                 <div>
                     <h2 className={`text-xl sm:text-2xl lg:text-3xl font-black uppercase tracking-tighter italic leading-tight pb-0.5 ${isDark ? 'advaya-text' : 'text-gray-900'}`}>{player.name}</h2>
@@ -116,7 +117,7 @@ const PlayerFocus: React.FC<PlayerFocusProps> = ({ player }) => {
                         <div className="flex items-center justify-center mt-0.5">
                             {highestBidder ? (
                                 <div className="flex items-center gap-2">
-                                    {highestBidder.logoUrl && <img src={highestBidder.logoUrl} className="w-5 h-5 rounded-lg shadow-md" alt=""/>}
+                                    {highestBidder.logoUrl && <MediaImage src={highestBidder.logoUrl} className="w-5 h-5 rounded-lg shadow-md" alt=""/>}
                                     <span className={`text-base sm:text-xl font-black uppercase tracking-tight truncate max-w-[130px] sm:max-w-[180px] leading-none ${isDark ? 'text-accent' : 'text-blue-600'}`}>{highestBidder.name}</span>
                                 </div>
                             ) : (

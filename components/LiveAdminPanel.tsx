@@ -8,6 +8,7 @@ import { Play, Check, X, ArrowLeft, Loader2, RotateCcw, AlertOctagon, DollarSign
 import { useNavigate } from 'react-router-dom';
 import { calculateMaxBid, getEffectiveBasePrice, safeUpdateAuctionDoc } from '../utils';
 import { db } from '../firebase';
+import { MediaImage } from './MediaImage';
 
 const LiveAdminPanel: React.FC = () => {
   const { state, userProfile, sellPlayer, passPlayer, startAuction, undoPlayerSelection, endAuction, resetAuction, resetCurrentPlayer, resetUnsoldPlayers, updateBiddingStatus, toggleSelectionMode, updateTheme, activeAuctionId, placeBid, nextBid, updateSponsorConfig, correctPlayerSale, setAdminView, repairAuctionDocument } = useAuction();
@@ -705,7 +706,7 @@ const LiveAdminPanel: React.FC = () => {
                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                     <div className={`w-7 h-7 rounded-lg border p-0.5 shadow-inner flex items-center justify-center shrink-0 ${isDark ? 'bg-black border-accent/20' : 'bg-gray-50 border-blue-500/20'}`}>
                                         {team.logoUrl ? (
-                                            <img src={team.logoUrl} className="max-w-full max-h-full object-contain" alt="" />
+                                            <MediaImage src={team.logoUrl} className="max-w-full max-h-full object-contain" alt="" />
                                         ) : (
                                             <span className={`text-[10px] font-black ${isDark ? 'text-accent' : 'text-blue-600'}`}>{team.name.charAt(0)}</span>
                                         )}

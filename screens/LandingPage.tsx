@@ -9,6 +9,7 @@ import { db } from '../firebase';
 import { useTheme } from '../contexts/ThemeContext';
 import ThemeToggle from '../components/ThemeToggle';
 import PWAInstallButton from '../components/PWAInstallButton';
+import { MediaImage } from '../components/MediaImage';
 
 const CricketBallIcon = ({ className }: { className?: string }) => (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -207,7 +208,7 @@ const LandingPage: React.FC = () => {
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo({top:0, behavior:'smooth'})}>
             <div className="w-10 h-10 bg-black rounded-lg border-2 border-highlight p-1 shadow flex items-center justify-center overflow-hidden">
                 {state.systemLogoUrl ? (
-                    <img src={state.systemLogoUrl} className="max-w-full max-h-full object-contain" alt="SM Sports" />
+                    <MediaImage src={state.systemLogoUrl} className="max-w-full max-h-full object-contain" alt="SM Sports" />
                 ) : (
                     <Trophy className="w-full h-full text-highlight" />
                 )}

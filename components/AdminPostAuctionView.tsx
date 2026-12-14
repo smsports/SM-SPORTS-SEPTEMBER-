@@ -12,6 +12,7 @@ import AuctionAwardsModal from './AuctionAwardsModal';
 import { SummaryExportHub } from './SummaryExportHub';
 import { resolveTeamSquad, findPlayerRegistration, getPlayerFieldValue } from '../utils';
 import { downloadMultiSheetStyledExcel, downloadStyledRegistrationExcel, StyledExcelColumn, StyledExcelSheetSpec } from '../utils/styledExcelExport';
+import { MediaImage } from './MediaImage';
 
 const AdminPostAuctionView: React.FC = () => {
     const { state, userProfile, resetAuction } = useAuction();
@@ -329,7 +330,7 @@ const AdminPostAuctionView: React.FC = () => {
                             <div className="p-5 border-b border-gray-100 flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     {team.logoUrl ? (
-                                        <img src={team.logoUrl} className="w-10 h-10 rounded-full border border-gray-200 object-contain" alt={team.name}/>
+                                        <MediaImage src={team.logoUrl} className="w-10 h-10 rounded-full border border-gray-200 object-contain" alt={team.name}/>
                                     ) : (
                                         <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center font-bold text-gray-500 uppercase">
                                             {team.name.charAt(0)}

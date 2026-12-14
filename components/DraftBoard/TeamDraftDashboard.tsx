@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import SoldCelebrationPopup from './SoldCelebrationPopup';
 import { resolveDraftTeamSquad, getTeamCategoryQuotaSummary, checkDraftCategoryEligibilityFromSummary } from '../../utils';
+import { MediaImage } from '../MediaImage';
 
 /**
  * Calculates optimal (rows, cols) for any number of players N to guarantee
@@ -388,7 +389,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                     {/* Team Identity */}
                     <div className="flex items-center gap-3 w-full md:w-auto">
                         {myTeam.logoUrl ? (
-                            <img 
+                            <MediaImage 
                                 src={myTeam.logoUrl} 
                                 alt={myTeam.name} 
                                 className="w-12 h-12 md:w-14 md:h-14 rounded-2xl object-contain bg-white p-1 border-2 border-amber-400 shadow-lg shrink-0" 
@@ -842,7 +843,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                                                 {/* Player Photo Area (Full uncropped with object-contain) */}
                                                                 <div className="flex-1 min-h-0 relative w-full rounded overflow-hidden bg-zinc-950 flex items-center justify-center">
                                                                     {player.photoUrl ? (
-                                                                        <img 
+                                                                        <MediaImage 
                                                                             src={player.photoUrl} 
                                                                             alt={player.name} 
                                                                             className={`w-full h-full object-contain ${isSold ? 'opacity-25 grayscale contrast-125' : ''}`}
@@ -1059,7 +1060,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                                                 {/* Player Photo & FULL-FRAME FIT-TO-SIZE LARGE SOLD COVER */}
                                                                 <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 my-1 flex items-center justify-center">
                                                                     {player.photoUrl ? (
-                                                                        <img 
+                                                                        <MediaImage 
                                                                             src={player.photoUrl} 
                                                                             alt={player.name} 
                                                                             className={`w-full h-full object-contain ${isSold ? 'opacity-25 grayscale contrast-125' : ''}`}
@@ -1085,7 +1086,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                                                                 </div>
                                                                                 <div className="mt-[6%] flex flex-col items-center justify-center gap-[4%] max-w-full px-1">
                                                                                     {soldTeamLogo && (
-                                                                                        <img
+                                                                                        <MediaImage
                                                                                             src={soldTeamLogo}
                                                                                             alt=""
                                                                                             style={{ width: 'clamp(16px, 24cqmin, 38px)', height: 'clamp(16px, 24cqmin, 38px)' }}
@@ -1300,7 +1301,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
 
                                             <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-zinc-950 border border-white/5 my-1">
                                                 {player.photoUrl ? (
-                                                    <img src={player.photoUrl} alt="" className="w-full h-full object-contain" />
+                                                    <MediaImage src={player.photoUrl} alt="" className="w-full h-full object-contain" />
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center font-black text-2xl text-zinc-600">
                                                         {player.name.charAt(0)}
@@ -1350,7 +1351,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                         }`}
                                     >
                                         {t.logoUrl ? (
-                                            <img src={t.logoUrl} alt="" className="w-4 h-4 rounded-full object-contain bg-white" />
+                                            <MediaImage src={t.logoUrl} alt="" className="w-4 h-4 rounded-full object-contain bg-white" />
                                         ) : null}
                                         <span>{t.name}</span>
                                         <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-black text-amber-300' : 'bg-zinc-800 text-zinc-400'}`}>
@@ -1370,7 +1371,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                     <div className="flex items-center justify-between pb-3 border-b border-white/10">
                                         <div className="flex items-center gap-3">
                                             {targetTeam.logoUrl ? (
-                                                <img src={targetTeam.logoUrl} alt="" className="w-10 h-10 rounded-xl object-contain bg-white p-0.5" />
+                                                <MediaImage src={targetTeam.logoUrl} alt="" className="w-10 h-10 rounded-xl object-contain bg-white p-0.5" />
                                             ) : (
                                                 <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center">
                                                     {targetTeam.name.charAt(0)}
@@ -1399,7 +1400,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                                 <div key={pick.id} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-2 text-center space-y-1.5">
                                                     <div className="aspect-square w-full rounded-xl overflow-hidden bg-zinc-900 mx-auto">
                                                         {pick.photoUrl ? (
-                                                            <img src={pick.photoUrl} alt="" className="w-full h-full object-contain" />
+                                                            <MediaImage src={pick.photoUrl} alt="" className="w-full h-full object-contain" />
                                                         ) : (
                                                             <div className="w-full h-full flex items-center justify-center text-zinc-600 font-black">
                                                                 {pick.name.charAt(0)}
@@ -1450,7 +1451,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                     <div className="flex items-center gap-3 min-w-0">
                                         <div className="w-10 h-10 rounded-xl overflow-hidden bg-zinc-950 shrink-0 border border-white/10">
                                             {hPhoto ? (
-                                                <img src={hPhoto} alt="" className="w-full h-full object-contain" />
+                                                <MediaImage src={hPhoto} alt="" className="w-full h-full object-contain" />
                                             ) : (
                                                 <div className="w-full h-full flex items-center justify-center font-black text-sm text-zinc-600">
                                                     {h.playerName.charAt(0)}
@@ -1573,7 +1574,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
 
                                                         <div className="aspect-square w-full rounded-xl overflow-hidden bg-zinc-950 my-1 relative flex items-center justify-center">
                                                             {player.photoUrl ? (
-                                                                <img src={player.photoUrl} alt="" className={`w-full h-full object-contain ${isSold ? 'grayscale opacity-25 contrast-125' : ''}`} />
+                                                                <MediaImage src={player.photoUrl} alt="" className={`w-full h-full object-contain ${isSold ? 'grayscale opacity-25 contrast-125' : ''}`} />
                                                             ) : (
                                                                 <div className={`w-full h-full flex items-center justify-center font-black text-xl text-zinc-600 ${isSold ? 'opacity-25 grayscale' : ''}`}>
                                                                     {player.name.charAt(0)}
@@ -1592,7 +1593,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                                                     </div>
                                                                     <div className="mt-[6%] flex flex-col items-center justify-center gap-[4%] max-w-full px-1">
                                                                         {soldTeamLogo && (
-                                                                            <img
+                                                                            <MediaImage
                                                                                 src={soldTeamLogo}
                                                                                 alt=""
                                                                                 style={{ width: 'clamp(16px, 24cqmin, 38px)', height: 'clamp(16px, 24cqmin, 38px)' }}
@@ -1734,7 +1735,7 @@ export const TeamDraftDashboard: React.FC<Props> = ({
                                                     #{idx + 1}
                                                 </span>
                                                 {team?.logoUrl ? (
-                                                    <img src={team.logoUrl} alt="" className="w-5 h-5 rounded-full object-contain bg-white" />
+                                                    <MediaImage src={team.logoUrl} alt="" className="w-5 h-5 rounded-full object-contain bg-white" />
                                                 ) : null}
                                                 <span className={`uppercase font-black ${isMy ? 'text-amber-400 underline' : ''}`}>
                                                     {team?.name || 'Team'} {isMy ? '(You)' : ''}

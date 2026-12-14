@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { AuctionCategory, FormField } from '../types';
+import { resolveMediaSrc } from '../components/MediaImage';
 
 export interface RegistrationPdfRecord {
     id: string;
@@ -189,6 +190,8 @@ export const generateRegistrationStylePDF = async ({
         }
 
         const totalPages = pagesToRender.length;
+        const resolvedSysLogo = systemBranding.logo ? await resolveMediaSrc(systemBranding.logo) : '';
+        const resolvedAuctionLogo = auctionLogoUrl ? await resolveMediaSrc(auctionLogoUrl) : '';
 
         for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
             if (isCancelledRef?.current) {
@@ -196,7 +199,13 @@ export const generateRegistrationStylePDF = async ({
             }
             onProgress?.(Math.round(((pageIndex + 1) / totalPages) * 100));
 
-            const { players: pageRegs, globalStartIndex } = pagesToRender[pageIndex];
+            const { players: rawPageRegs, globalStartIndex } = pagesToRender[pageIndex];
+            const pageRegs = await Promise.all(
+                rawPageRegs.map(async (r) => ({
+                    ...r,
+                    profilePic: r.profilePic ? await resolveMediaSrc(r.profilePic) : r.profilePic,
+                }))
+            );
 
             let gridCols = 1;
             let gridRows = '1fr';
@@ -256,7 +265,7 @@ export const generateRegistrationStylePDF = async ({
                     <!-- Header -->
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; padding: 0 0 3mm 0; margin-bottom: 4mm; position: relative; z-index: 10; height: 25mm; flex-shrink: 0; box-sizing: border-box;">
                         <div style="display: flex; align-items: center; gap: 5mm;">
-                            ${systemBranding.logo ? `<img src="${systemBranding.logo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain; border-radius: 2mm;" />` : ''}
+                            ${resolvedSysLogo ? `<img src="${resolvedSysLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain; border-radius: 2mm;" />` : ''}
                             <div style="display: flex; flex-direction: column; justify-content: center;">
                                 <h1 style="margin: 0; font-size: 22pt; font-weight: 900; text-transform: uppercase; letter-spacing: -0.5px; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">SM SPORTS</h1>
                                 <p style="margin: 1mm 0 0 0; font-size: 10pt; font-weight: 700; opacity: 0.9; text-transform: uppercase; letter-spacing: 1.5px;">${escapeHtml(systemBranding.tagline)}</p>
@@ -267,7 +276,7 @@ export const generateRegistrationStylePDF = async ({
                                 <h2 style="margin: 0; font-size: 15pt; font-weight: 900; text-transform: uppercase; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">${escapeHtml(auctionTitle || 'Tournament')}</h2>
                                 <p style="margin: 1mm 0 0 0; font-size: 9pt; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px;">${escapeHtml(subtitle)}</p>
                             </div>
-                            ${auctionLogoUrl ? `<img src="${auctionLogoUrl}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain;" />` : ''}
+                            ${resolvedAuctionLogo ? `<img src="${resolvedAuctionLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain;" />` : ''}
                         </div>
                     </div>
 

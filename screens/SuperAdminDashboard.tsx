@@ -15,6 +15,7 @@ import {
 
 import { compressImage, uploadImageOrFallback } from '../utils';
 import SuperAdminLiveStreamPanel from '../components/SuperAdminLiveStreamPanel';
+import { MediaImage } from '../components/MediaImage';
 
 const SuperAdminDashboard: React.FC = () => {
     const { state, logout, joinAuction } = useAuction();
@@ -262,7 +263,7 @@ const SuperAdminDashboard: React.FC = () => {
                         </div>
                         <div className="bg-zinc-900/50 p-10 rounded-[3rem] border border-white/5 shadow-2xl flex flex-col md:flex-row items-center gap-12">
                              <div className="w-48 h-48 rounded-3xl bg-black border-4 border-zinc-800 p-4 shadow-xl flex items-center justify-center overflow-hidden relative">
-                                {state.systemLogoUrl ? <img src={state.systemLogoUrl} className="max-w-full max-h-full object-contain" /> : <ImageIcon className="w-12 h-12 text-zinc-800" />}
+                                {state.systemLogoUrl ? <MediaImage src={state.systemLogoUrl} className="max-w-full max-h-full object-contain" /> : <ImageIcon className="w-12 h-12 text-zinc-800" />}
                              </div>
                              <div className="flex-1 text-center md:text-left">
                                 <h2 className="text-4xl font-black uppercase tracking-tighter mb-4">System Branding</h2>
@@ -389,7 +390,7 @@ const SuperAdminDashboard: React.FC = () => {
                                     <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8">
                                         <div className="flex items-center gap-6">
                                             <div className="w-16 h-16 rounded-2xl bg-black border border-white/5 flex items-center justify-center overflow-hidden shrink-0">
-                                                {auction.logoUrl ? <img src={auction.logoUrl} className="w-full h-full object-contain" /> : <Gavel className="w-6 h-6 text-zinc-700" />}
+                                                {auction.logoUrl ? <MediaImage src={auction.logoUrl} className="w-full h-full object-contain" /> : <Gavel className="w-6 h-6 text-zinc-700" />}
                                             </div>
                                             <div>
                                                 <h3 className="text-2xl font-black uppercase tracking-tighter text-white">{auction.title}</h3>
@@ -513,7 +514,7 @@ const SuperAdminDashboard: React.FC = () => {
                             {popups.map(popup => (
                                 <div key={popup.id} className="bg-zinc-900/30 p-8 rounded-[2.5rem] border border-white/5 flex flex-col md:flex-row gap-8 items-center group relative overflow-hidden">
                                     <div className="absolute top-0 left-0 w-1 h-full bg-blue-600"></div>
-                                    {popup.imageUrl && <div className="w-40 h-40 bg-black rounded-3xl overflow-hidden shadow-2xl border border-white/5"><img src={popup.imageUrl} className="w-full h-full object-cover" /></div>}
+                                    {popup.imageUrl && <div className="w-40 h-40 bg-black rounded-3xl overflow-hidden shadow-2xl border border-white/5"><MediaImage src={popup.imageUrl} className="w-full h-full object-cover" /></div>}
                                     <div className="flex-1">
                                         <h3 className="text-xl font-black uppercase mb-2 tracking-tight">{popup.title}</h3>
                                         <p className="text-sm text-zinc-500 line-clamp-3 font-medium">{popup.message}</p>
@@ -712,7 +713,7 @@ const SuperAdminDashboard: React.FC = () => {
                                 <div className="aspect-[4/5] bg-black rounded-2xl border border-white/5 overflow-hidden flex items-center justify-center relative group">
                                     {state.successAdPosterUrl ? (
                                         <>
-                                            <img src={state.successAdPosterUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Poster" />
+                                            <MediaImage src={state.successAdPosterUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Poster" />
                                             <button 
                                                 onClick={async () => { if(window.confirm("Remove Poster?")) await db.collection('appConfig').doc('globalSettings').update({ successAdPosterUrl: '' }); }}
                                                 className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-red-500"
@@ -734,7 +735,7 @@ const SuperAdminDashboard: React.FC = () => {
                                 <div className="aspect-[4/5] bg-black rounded-2xl border border-white/5 overflow-hidden flex items-center justify-center relative group">
                                     {state.globalJerseyUrl ? (
                                         <>
-                                            <img src={state.globalJerseyUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Jersey" />
+                                            <MediaImage src={state.globalJerseyUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Jersey" />
                                             <button 
                                                 onClick={async () => { if(window.confirm("Remove Jersey?")) await db.collection('appConfig').doc('globalSettings').update({ globalJerseyUrl: '' }); }}
                                                 className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-red-500"
@@ -756,7 +757,7 @@ const SuperAdminDashboard: React.FC = () => {
                                 <div className="aspect-[4/5] bg-black rounded-2xl border border-white/5 overflow-hidden flex items-center justify-center relative group">
                                     {state.globalJerseyOverlayUrl ? (
                                         <>
-                                            <img src={state.globalJerseyOverlayUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Overlay" />
+                                            <MediaImage src={state.globalJerseyOverlayUrl} referrerPolicy="no-referrer" className="w-full h-full object-contain" alt="Overlay" />
                                             <button 
                                                 onClick={async () => { if(window.confirm("Remove Overlay?")) await db.collection('appConfig').doc('globalSettings').update({ globalJerseyOverlayUrl: '' }); }}
                                                 className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-red-500"
@@ -779,7 +780,7 @@ const SuperAdminDashboard: React.FC = () => {
                             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
                                 {globalAssets.map(asset => (
                                 <div key={asset.id} className="aspect-video bg-zinc-900 rounded-2xl border border-white/5 overflow-hidden group relative shadow-2xl">
-                                    <img src={asset.url} referrerPolicy="no-referrer" className="w-full h-full object-cover group-hover:scale-110 transition-all duration-700" />
+                                    <MediaImage src={asset.url} referrerPolicy="no-referrer" className="w-full h-full object-cover group-hover:scale-110 transition-all duration-700" />
                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                         <button onClick={async () => db.collection('globalAssets').doc(asset.id).delete()} className="bg-red-600 p-3 rounded-full shadow-xl hover:scale-110 transition-transform"><Trash2 className="w-5 h-5"/></button>
                                     </div>

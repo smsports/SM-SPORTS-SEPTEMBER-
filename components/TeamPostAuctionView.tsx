@@ -10,6 +10,7 @@ import AuctionAwardsModal from './AuctionAwardsModal';
 import TeamStrategyCalculator from './TeamStrategyCalculator';
 import { resolveTeamSquad, findPlayerRegistration, getPlayerFieldValue } from '../utils';
 import { downloadStyledRegistrationExcel, StyledExcelColumn } from '../utils/styledExcelExport';
+import { MediaImage } from './MediaImage';
 
 interface Props {
     team: Team;
@@ -108,7 +109,7 @@ const TeamPostAuctionView: React.FC<Props> = ({ team }) => {
                     
                     <div className="relative z-10 flex flex-col md:flex-row items-center gap-4 md:gap-6">
                         {team.logoUrl ? (
-                            <img src={team.logoUrl} className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-white p-2 border-4 border-white/20 shadow-xl object-contain"/>
+                            <MediaImage src={team.logoUrl} className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-white p-2 border-4 border-white/20 shadow-xl object-contain"/>
                         ) : (
                             <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-blue-600 flex items-center justify-center text-3xl md:text-4xl font-bold shadow-xl border-4 border-white/20">
                                 {team.name.charAt(0)}

@@ -58,6 +58,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { MediaImage } from '../components/MediaImage';
 
 // --- Components ---
 
@@ -97,7 +98,7 @@ const DraggablePlayer: React.FC<DraggablePlayerProps> = ({ player, disabled, isP
         >
             <div className={`w-7 h-7 rounded-md flex items-center justify-center overflow-hidden flex-shrink-0 border ${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-100 border-gray-200'}`}>
                 {player.photoUrl ? (
-                    <img src={player.photoUrl} alt={player.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                    <MediaImage src={player.photoUrl} alt={player.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
                     <User className={`w-3.5 h-3.5 ${isDark ? 'text-zinc-500' : 'text-gray-400'}`} />
                 )}
@@ -214,7 +215,7 @@ const DroppableSlot: React.FC<DroppableSlotProps> = ({ id, player, onAction, ind
                 >
                     <div className={`w-7 h-7 rounded-sm border flex-shrink-0 overflow-hidden flex items-center justify-center ${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-100 border-gray-200'}`}>
                         {player.photoUrl ? (
-                            <img src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                            <MediaImage src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         ) : (
                             <span className={`text-[8px] font-black ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>{index + 1}</span>
                         )}
@@ -2354,14 +2355,14 @@ const CategoryArrangement: React.FC = () => {
                 <div className="flex flex-col items-center mb-12 border-b-4 border-amber-500/30 pb-10 w-full">
                     <div className="flex items-center gap-8">
                         {auctionLogo && (
-                            <img src={auctionLogo} className="w-32 h-32 rounded-3xl object-contain bg-zinc-900 border-2 border-amber-500/30 p-3 shadow-2xl shadow-amber-500/20" referrerPolicy="no-referrer" />
+                            <MediaImage src={auctionLogo} className="w-32 h-32 rounded-3xl object-contain bg-zinc-900 border-2 border-amber-500/30 p-3 shadow-2xl shadow-amber-500/20" referrerPolicy="no-referrer" />
                         )}
                         <div className="text-center">
                             <h2 className="text-8xl font-black text-white uppercase tracking-tighter leading-[0.8] mb-4">{auctionName}</h2>
                             <p className="text-amber-500 font-black tracking-[0.6em] text-2xl uppercase opacity-80">OFFICIAL CATEGORY BOARD</p>
                         </div>
                         {auctionLogo && (
-                            <img src={auctionLogo} className="w-32 h-32 rounded-3xl object-contain bg-zinc-900 border-2 border-amber-500/30 p-3 shadow-2xl shadow-amber-500/20 opacity-0" referrerPolicy="no-referrer" />
+                            <MediaImage src={auctionLogo} className="w-32 h-32 rounded-3xl object-contain bg-zinc-900 border-2 border-amber-500/30 p-3 shadow-2xl shadow-amber-500/20 opacity-0" referrerPolicy="no-referrer" />
                         )}
                     </div>
                 </div>
@@ -2448,7 +2449,7 @@ const CategoryArrangement: React.FC = () => {
                                                                     <div className="flex items-center gap-4 p-4 rounded-2xl border-2 border-amber-500/30 bg-zinc-950/80 mt-4 min-h-[90px] overflow-visible">
                                                                         <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-500/20 flex-shrink-0 shadow-lg">
                                                                             {player.photoUrl ? (
-                                                                                <img src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                                                                <MediaImage src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                                                             ) : (
                                                                                 <div className="w-full h-full bg-zinc-800 flex items-center justify-center"><User className="w-6 h-6 text-zinc-600" /></div>
                                                                             )}
@@ -2489,7 +2490,7 @@ const CategoryArrangement: React.FC = () => {
                                                                     <div className="flex items-center gap-4 p-4 rounded-2xl border-2 border-amber-500/30 bg-zinc-950/80 mt-4 min-h-[90px] overflow-visible">
                                                                         <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-500/20 flex-shrink-0 shadow-lg">
                                                                             {player.photoUrl ? (
-                                                                                <img src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                                                                <MediaImage src={player.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                                                             ) : (
                                                                                 <div className="w-full h-full bg-zinc-800 flex items-center justify-center"><User className="w-6 h-6 text-zinc-600" /></div>
                                                                             )}

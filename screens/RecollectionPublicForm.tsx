@@ -14,6 +14,7 @@ import {
     Check
 } from 'lucide-react';
 import { compressImage, uploadImageOrFallback, uploadBase64FieldsToStorage } from '../utils';
+import { MediaImage } from '../components/MediaImage';
 
 const RecollectionPublicForm: React.FC = () => {
     const { auctionId, formId } = useParams<{ auctionId: string, formId: string }>();
@@ -185,9 +186,9 @@ const RecollectionPublicForm: React.FC = () => {
 
                             {field.type === 'dropdown' && (
                                 <div className="flex flex-wrap gap-3 pt-2">
-                                    {field.options?.map(opt => (
+                                    {field.options?.map((opt, optIdx) => (
                                         <button
-                                            key={opt}
+                                            key={`${opt}-${optIdx}`}
                                             type="button"
                                             onClick={() => setResponses(prev => ({ ...prev, [field.id]: opt }))}
                                             className={`px-5 py-3 rounded-xl border-2 font-bold transition-all flex items-center gap-2 ${
@@ -208,9 +209,9 @@ const RecollectionPublicForm: React.FC = () => {
 
                             {field.type === 'checkbox' && (
                                 <div className="flex flex-wrap gap-4 pt-2">
-                                    {field.options?.map(opt => (
+                                    {field.options?.map((opt, optIdx) => (
                                         <button
-                                            key={opt}
+                                            key={`${opt}-${optIdx}`}
                                             type="button"
                                             onClick={() => {
                                                 const currentOptions = Array.isArray(responses[field.id]) ? responses[field.id] : [];
@@ -250,7 +251,7 @@ const RecollectionPublicForm: React.FC = () => {
                                 <div className="space-y-4">
                                     {responses[field.id] ? (
                                         <div className="relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-blue-500 shadow-lg group">
-                                            <img src={responses[field.id]} className="w-full h-full object-cover" />
+                                            <MediaImage src={responses[field.id]} className="w-full h-full object-cover" />
                                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                                 <button 
                                                     type="button"

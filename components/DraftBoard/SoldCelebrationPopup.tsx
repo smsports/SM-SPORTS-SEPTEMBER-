@@ -4,6 +4,7 @@ import { DraftCelebrationData, Player, Team } from '../../types';
 import { Sparkles, X, CheckCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playSoldSound } from '../../utils/draftAudio';
+import { MediaImage } from '../MediaImage';
 
 interface Props {
     celebrationData?: DraftCelebrationData | null;
@@ -209,7 +210,7 @@ export const SoldCelebrationPopup: React.FC<Props> = ({
                     <div className="md:col-span-5 flex flex-col items-center">
                         <div className="relative aspect-square w-48 sm:w-60 md:w-full max-w-[280px] rounded-3xl overflow-hidden bg-zinc-950 border-4 border-amber-400 shadow-[0_0_35px_rgba(245,158,11,0.5)] ring-4 ring-black">
                             {resolvedPlayerPhoto ? (
-                                <img
+                                <MediaImage
                                     src={resolvedPlayerPhoto}
                                     alt={displayData.playerName}
                                     className="w-full h-full object-contain"
@@ -255,7 +256,7 @@ export const SoldCelebrationPopup: React.FC<Props> = ({
                         <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-zinc-900 via-amber-950/30 to-zinc-900 border-2 border-amber-400/60 shadow-xl flex items-center justify-center md:justify-start gap-4">
                             {/* Team Logo */}
                             {resolvedTeamLogo ? (
-                                <img
+                                <MediaImage
                                     src={resolvedTeamLogo}
                                     alt={displayData.teamName}
                                     className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-contain bg-white p-1.5 shadow-2xl border-2 border-amber-400 shrink-0"

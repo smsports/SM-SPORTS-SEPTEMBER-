@@ -16,6 +16,7 @@ import { resolveTeamSquad, resolveDraftTeamSquad } from '../utils';
 
 import { useTheme } from '../contexts/ThemeContext';
 import ThemeToggle from '../components/ThemeToggle';
+import { MediaImage } from '../components/MediaImage';
 
 const Dashboard: React.FC = () => {
   const { state, userProfile, logout, error, joinAuction, updateAuctionType } = useAuction();
@@ -96,7 +97,7 @@ const Dashboard: React.FC = () => {
           <div className="flex items-center gap-4 cursor-pointer group" onClick={() => navigate('/')}>
              <div className={`w-12 h-12 rounded-2xl border p-2 shadow-xl flex items-center justify-center overflow-hidden transition-all group-hover:scale-110 ${isDark ? 'bg-black border-accent/50 shadow-accent/5' : 'bg-white border-gray-200 shadow-gray-200/50'}`}>
                 {state.systemLogoUrl ? (
-                    <img src={state.systemLogoUrl} className="max-w-full max-h-full object-contain" alt="Logo" />
+                    <MediaImage src={state.systemLogoUrl} className="max-w-full max-h-full object-contain" alt="Logo" />
                 ) : (
                     <Trophy className={`w-full h-full ${isDark ? 'text-accent' : 'text-accent'}`} />
                 )}

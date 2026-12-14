@@ -225,7 +225,7 @@ export const RegistrationPopupsEditor: React.FC<RegistrationPopupsEditorProps> =
                             .map((s) => s.label);
 
                         return (
-                            <div key={popup.id} className="p-5 bg-white space-y-5">
+                            <div key={`${popup.id || 'popup'}-${idx}`} className="p-5 bg-white space-y-5">
                                 {/* Top Header Row */}
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div className="flex items-center gap-3 min-w-0 flex-1">

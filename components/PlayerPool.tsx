@@ -5,6 +5,7 @@ import { Player } from '../types';
 import { Search, Filter, X, Clock, CheckCircle, Users, Ban } from 'lucide-react';
 import { db } from '../firebase';
 import { getEffectiveBasePrice } from '../utils';
+import { MediaImage } from './MediaImage';
 
 type PlayerStatus = 'upcoming' | 'sold' | 'unsold' | 'teams';
 
@@ -138,7 +139,7 @@ const PlayerPool: React.FC = () => {
                     <div key={team.id} className={`p-4 rounded-2xl border flex items-center justify-between transition-all ${isDark ? 'bg-zinc-900/40 border-accent/10 hover:bg-zinc-800/60' : 'bg-gray-50 border-blue-500/10 hover:bg-white hover:shadow-md'}`}>
                         <div className="flex items-center gap-4">
                             <div className={`w-12 h-12 rounded-xl border-2 p-1.5 shadow-xl flex items-center justify-center overflow-hidden ${isDark ? 'bg-black border-accent/50' : 'bg-white border-blue-500/50'}`}>
-                                {team.logoUrl ? <img src={team.logoUrl} className="max-w-full max-h-full object-contain" alt=""/> : <span className={`font-black ${isDark ? 'text-accent' : 'text-blue-600'}`}>{team.name.charAt(0)}</span>}
+                                {team.logoUrl ? <MediaImage src={team.logoUrl} className="max-w-full max-h-full object-contain" alt=""/> : <span className={`font-black ${isDark ? 'text-accent' : 'text-blue-600'}`}>{team.name.charAt(0)}</span>}
                             </div>
                             <div>
                                 <h4 className={`text-xs font-black uppercase tracking-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>{team.name}</h4>
@@ -158,7 +159,7 @@ const PlayerPool: React.FC = () => {
                     <div key={player.id} className={`p-4 rounded-2xl flex items-center gap-4 transition-all border-2 ${player.id === currentPlayer?.id && activeTab === 'upcoming' ? (isDark ? 'bg-accent/10 border-accent shadow-lg shadow-accent/10' : 'bg-blue-50 border-blue-600 shadow-lg shadow-blue-600/10') : (isDark ? 'bg-zinc-900/40 border-transparent hover:border-accent/20 hover:bg-zinc-800/60' : 'bg-gray-50 border-transparent hover:border-blue-500/20 hover:bg-white hover:shadow-md')}`}>
                         <div className="relative">
                             {player.photoUrl ? (
-                                <img src={player.photoUrl} alt={player.name} className={`w-12 h-12 rounded-xl object-cover border-2 ${isDark ? 'border-accent/20' : 'border-blue-500/20'}`}/>
+                                <MediaImage src={player.photoUrl} alt={player.name} className={`w-12 h-12 rounded-xl object-cover border-2 ${isDark ? 'border-accent/20' : 'border-blue-500/20'}`}/>
                             ) : (
                                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center border-2 ${isDark ? 'bg-zinc-800 border-accent/20' : 'bg-gray-100 border-blue-500/20'}`}>
                                     <Users className={`w-6 h-6 ${isDark ? 'text-zinc-600' : 'text-gray-400'}`} />
@@ -186,7 +187,7 @@ const PlayerPool: React.FC = () => {
                                     <span className={`text-[8px] font-black uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-gray-400'}`}>Sold To</span>
                                     <div className="flex items-center gap-2 mt-1">
                                         {player.teamLogo ? (
-                                            <img src={player.teamLogo} alt="" className={`w-5 h-5 rounded-lg border p-0.5 ${isDark ? 'bg-black border-accent/20' : 'bg-white border-blue-500/20'}`} />
+                                            <MediaImage src={player.teamLogo} alt="" className={`w-5 h-5 rounded-lg border p-0.5 ${isDark ? 'bg-black border-accent/20' : 'bg-white border-blue-500/20'}`} />
                                         ) : null}
                                         <span className={`text-[10px] font-black uppercase tracking-tight truncate max-w-[80px] ${isDark ? 'text-accent' : 'text-blue-600'}`}>{player.soldTo}</span>
                                     </div>

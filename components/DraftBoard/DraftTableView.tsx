@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Player, Team, AuctionCategory, DraftPickHistory } from '../../types';
 import { Check, X, Shield, ArrowUpDown, Undo2, Trophy } from 'lucide-react';
+import { MediaImage } from '../MediaImage';
 
 interface Props {
     players: Player[];
@@ -154,7 +155,7 @@ export const DraftTableView: React.FC<Props> = ({
                                     <td className="py-2.5 px-4">
                                         <div className="flex items-center gap-3">
                                             {player.photoUrl ? (
-                                                <img 
+                                                <MediaImage 
                                                     src={player.photoUrl} 
                                                     alt="" 
                                                     className={`w-9 h-9 md:w-10 md:h-10 rounded-xl object-contain bg-zinc-950 shrink-0 border border-zinc-700 ${
@@ -207,7 +208,7 @@ export const DraftTableView: React.FC<Props> = ({
                                         {isSold && soldTeam ? (
                                             <div className="flex items-center gap-2 py-1 px-2.5 rounded-xl bg-amber-500/20 border-2 border-amber-400/60 shadow-sm w-fit max-w-full">
                                                 {teamLogo ? (
-                                                    <img src={teamLogo} alt="" className="w-5 h-5 md:w-6 md:h-6 rounded-full object-contain bg-white p-0.5 shadow shrink-0" />
+                                                    <MediaImage src={teamLogo} alt="" className="w-5 h-5 md:w-6 md:h-6 rounded-full object-contain bg-white p-0.5 shadow shrink-0" />
                                                 ) : (
                                                     <div className="w-5 h-5 md:w-6 md:h-6 rounded-full bg-blue-600 text-white font-black text-[9px] flex items-center justify-center shrink-0">
                                                         {soldTeam.charAt(0)}

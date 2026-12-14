@@ -3,6 +3,7 @@ import { useAuction } from '../hooks/useAuction';
 import { useTheme } from '../contexts/ThemeContext';
 import { Team, Player, AuctionCategory, PlayerRole } from '../types';
 import { resolveTeamSquad } from '../utils';
+import { MediaImage } from './MediaImage';
 import { 
     Calculator, Wallet, ShieldCheck, AlertTriangle, AlertCircle, 
     CheckCircle2, Users, Target, Zap, Sliders, ChevronRight, 
@@ -312,7 +313,7 @@ export const TeamStrategyCalculator: React.FC<StrategyCalculatorProps> = ({
                 <div className="flex items-center gap-3.5">
                     {activeTeam?.logoUrl ? (
                         <div className="w-14 h-14 rounded-2xl bg-white p-1.5 border border-zinc-200 dark:border-zinc-700 shadow-md flex items-center justify-center shrink-0">
-                            <img src={activeTeam.logoUrl} alt={activeTeam.name} className="max-w-full max-h-full object-contain" />
+                            <MediaImage src={activeTeam.logoUrl} alt={activeTeam.name} className="max-w-full max-h-full object-contain" />
                         </div>
                     ) : (
                         <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black text-xl flex items-center justify-center shadow-lg shrink-0">
@@ -449,7 +450,7 @@ export const TeamStrategyCalculator: React.FC<StrategyCalculatorProps> = ({
                         <div className="flex items-center gap-3">
                             <div className="relative">
                                 {currentLot.photoUrl ? (
-                                    <img src={currentLot.photoUrl} alt={currentLot.name} className="w-14 h-14 rounded-2xl object-cover border-2 border-indigo-500 shadow-md" />
+                                    <MediaImage src={currentLot.photoUrl} alt={currentLot.name} className="w-14 h-14 rounded-2xl object-cover border-2 border-indigo-500 shadow-md" />
                                 ) : (
                                     <div className="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-black text-xl flex items-center justify-center shadow-md">
                                         {currentLot.name.charAt(0)}
