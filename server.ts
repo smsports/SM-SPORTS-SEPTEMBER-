@@ -153,11 +153,28 @@ async function startServer() {
         });
     }
 
-    app.listen(PORT, () => {
-        console.log(`[SM Sports Server] Running on http://localhost:${PORT}`);
+    const host = process.env.HOST || '0.0.0.0';
+    const portNum = Number(PORT) || 3000;
+    const httpServer = app.listen(portNum, host, () => {
+        console.log(`[SM Sports Server] Running on http://localhost:${portNum}`);
         console.log(`[Razorpay Webhook Endpoint] Ready at /api/razorpay-webhook`);
     });
+
+    httpServer.on('error', (err: any) => {
+        console.error('[SM Sports Server] HTTP server error:', err?.message || err);
+    });
 }
+
+process.on('unhandledRejection', (reason) => {
+    console.warn('[SM Sports Server] Unhandled promise rejection:', reason);
+});
+
+process.on('uncaughtException', (err: any) => {
+    console.error('[SM Sports Server] Uncaught exception:', err?.message || err);
+    if (err?.code === 'EADDRINUSE' || err?.code === 'EACCES') {
+        process.exit(1);
+    }
+});
 
 startServer().catch(err => {
     console.error('Failed to start server:', err);

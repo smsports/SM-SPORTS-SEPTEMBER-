@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import Razorpay from 'razorpay';
-import { initializeApp, getApps, getApp, cert, App } from 'firebase-admin/app';
+import { initializeApp, getApps, getApp, cert, type App } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Firestore } from 'firebase-admin/firestore';
 
 export const CANONICAL_WEBHOOK_URL = 'https://www.smsportslive.in/api/razorpay-webhook';
@@ -15,9 +15,23 @@ export function getFirebaseConfig(): { projectId: string; apiKey: string } {
     if (!cachedFirebaseConfig) {
         const candidates = [
             path.resolve(process.cwd(), 'firebase-applet-config.json'),
-            path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'firebase-applet-config.json'),
-            path.resolve(path.dirname(new URL(import.meta.url).pathname), 'firebase-applet-config.json'),
         ];
+        try {
+            let dir = '';
+            if (typeof __dirname !== 'undefined' && __dirname) {
+                dir = __dirname;
+            } else if (typeof import.meta !== 'undefined' && import.meta?.url) {
+                dir = path.dirname(new URL(import.meta.url).pathname);
+            }
+            if (dir) {
+                candidates.push(
+                    path.resolve(dir, '..', 'firebase-applet-config.json'),
+                    path.resolve(dir, 'firebase-applet-config.json')
+                );
+            }
+        } catch {
+            // ignore URL resolution fallback errors in bundled runtimes
+        }
         for (const p of candidates) {
             try {
                 if (fs.existsSync(p)) {
@@ -25,7 +39,7 @@ export function getFirebaseConfig(): { projectId: string; apiKey: string } {
                     if (parsed?.projectId) {
                         cachedFirebaseConfig = {
                             projectId: parsed.projectId,
-                            apiKey: parsed.apiKey || process.env.FIREBASE_API_KEY || '',
+                            apiKey: parsed.apiKey || process.env.FIREBASE_API_KEY || 'AIzaSyAHttj5cj_yd4vQMQHy7pH-S8APG2RUhIc',
                         };
                         break;
                     }
@@ -38,7 +52,7 @@ export function getFirebaseConfig(): { projectId: string; apiKey: string } {
     return (
         cachedFirebaseConfig || {
             projectId: process.env.FIREBASE_PROJECT_ID || 'sm-sports-1d8ee',
-            apiKey: process.env.FIREBASE_API_KEY || '',
+            apiKey: process.env.FIREBASE_API_KEY || 'AIzaSyAHttj5cj_yd4vQMQHy7pH-S8APG2RUhIc',
         }
     );
 }
@@ -184,26 +198,126 @@ export function parseFirestoreFields(fields: Record<string, any> = {}): Record<s
     return result;
 }
 
-export async function fetchAuctionDocViaRest(auctionId: string): Promise<any> {
+const AUCTION_CACHE_FRESH_TTL_MS = 45_000;
+const HEALTH_CACHE_TTL_MS = 5 * 60_000;
+const auctionConfigCache = new Map<string, { data: any; fetchedAt: number }>();
+const pendingAuctionFetches = new Map<string, Promise<{ data: any | null; quotaExceeded: boolean }>>();
+let serverQuotaCooldownUntil = 0;
+let cachedHealthStatus: { ready: boolean; checkedAt: number } | null = null;
+
+function isFirestoreQuotaError(err: any): boolean {
+    if (!err) return false;
+    if (err.code === 8 || err.code === 'resource-exhausted' || err.status === 429) return true;
+    const msg = String(err?.message || err || '');
+    return msg.includes('RESOURCE_EXHAUSTED') || msg.includes('Quota exceeded') || msg.includes('429');
+}
+
+function isQuotaCooldownActive(): boolean {
+    return Date.now() < serverQuotaCooldownUntil;
+}
+
+function triggerQuotaCooldown(durationMs = 30_000): void {
+    serverQuotaCooldownUntil = Math.max(serverQuotaCooldownUntil, Date.now() + durationMs);
+}
+
+async function fetchAuctionDocViaRestWithStatus(
+    auctionId: string
+): Promise<{ status: number; data: any | null }> {
     try {
         const fbConfig = getFirebaseConfig();
         const url = `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/auctions/${encodeURIComponent(auctionId)}?key=${fbConfig.apiKey}`;
         const res = await fetch(url);
-        if (!res.ok) return null;
+        if (res.status === 429) {
+            triggerQuotaCooldown();
+            return { status: 429, data: null };
+        }
+        if (!res.ok) return { status: res.status, data: null };
         const json = await res.json();
-        if (!json.fields) return null;
-        return parseFirestoreFields(json.fields);
-    } catch (e) {
-        console.warn(`[REST Fallback] Failed to fetch auction ${auctionId}:`, e);
-        return null;
+        if (!json.fields) return { status: 404, data: null };
+        return { status: 200, data: parseFirestoreFields(json.fields) };
+    } catch {
+        return { status: 0, data: null };
     }
 }
 
+export async function fetchAuctionDocViaRest(auctionId: string): Promise<any> {
+    if (isQuotaCooldownActive()) {
+        return auctionConfigCache.get(auctionId)?.data || null;
+    }
+    const { data } = await fetchAuctionDocViaRestWithStatus(auctionId);
+    if (data) {
+        auctionConfigCache.set(auctionId, { data, fetchedAt: Date.now() });
+    }
+    return data;
+}
+
+export async function getAuctionDataCached(
+    auctionId: string
+): Promise<{ data: any | null; quotaExceeded: boolean }> {
+    if (!auctionId) return { data: null, quotaExceeded: false };
+
+    const cached = auctionConfigCache.get(auctionId);
+    if (cached && Date.now() - cached.fetchedAt < AUCTION_CACHE_FRESH_TTL_MS) {
+        return { data: cached.data, quotaExceeded: false };
+    }
+
+    if (isQuotaCooldownActive()) {
+        return { data: cached?.data ?? null, quotaExceeded: !cached?.data };
+    }
+
+    const inflight = pendingAuctionFetches.get(auctionId);
+    if (inflight) return inflight;
+
+    const promise = (async (): Promise<{ data: any | null; quotaExceeded: boolean }> => {
+        try {
+            const restRes = await fetchAuctionDocViaRestWithStatus(auctionId);
+            if (restRes.data) {
+                auctionConfigCache.set(auctionId, { data: restRes.data, fetchedAt: Date.now() });
+                return { data: restRes.data, quotaExceeded: false };
+            }
+            if (restRes.status === 429) {
+                return { data: cached?.data ?? null, quotaExceeded: !cached?.data };
+            }
+            if (restRes.status === 404) {
+                return { data: null, quotaExceeded: false };
+            }
+
+            // Only fall back to Admin SDK when REST did not return 404/429 (e.g., restricted rules)
+            try {
+                const auctionDoc = await getAdminDb().collection('auctions').doc(auctionId).get();
+                if (auctionDoc.exists) {
+                    const data = auctionDoc.data() || {};
+                    auctionConfigCache.set(auctionId, { data, fetchedAt: Date.now() });
+                    return { data, quotaExceeded: false };
+                }
+                return { data: null, quotaExceeded: false };
+            } catch (err) {
+                if (isFirestoreQuotaError(err)) {
+                    triggerQuotaCooldown();
+                    return { data: cached?.data ?? null, quotaExceeded: !cached?.data };
+                }
+                console.warn(`[Razorpay Server] Could not fetch auction ${auctionId} config via Admin SDK:`, err);
+            }
+            return { data: cached?.data ?? null, quotaExceeded: false };
+        } finally {
+            pendingAuctionFetches.delete(auctionId);
+        }
+    })();
+
+    pendingAuctionFetches.set(auctionId, promise);
+    return promise;
+}
+
 export async function fetchRegistrationDocViaRest(auctionId: string, registrationId: string): Promise<any> {
+    if (isQuotaCooldownActive()) return null;
     try {
         const fbConfig = getFirebaseConfig();
         const url = `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/auctions/${encodeURIComponent(auctionId)}/registrations/${encodeURIComponent(registrationId)}?key=${fbConfig.apiKey}`;
         const res = await fetch(url);
+        if (res.status === 429) {
+            triggerQuotaCooldown();
+            return null;
+        }
         if (!res.ok) return null;
         const json = await res.json();
         if (!json.fields) return null;
@@ -215,10 +329,15 @@ export async function fetchRegistrationDocViaRest(auctionId: string, registratio
 }
 
 export async function fetchAllRegistrationsViaRest(auctionId: string): Promise<any[]> {
+    if (isQuotaCooldownActive()) return [];
     try {
         const fbConfig = getFirebaseConfig();
         const url = `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/auctions/${encodeURIComponent(auctionId)}/registrations?key=${fbConfig.apiKey}&pageSize=1000`;
         const res = await fetch(url);
+        if (res.status === 429) {
+            triggerQuotaCooldown();
+            return [];
+        }
         if (!res.ok) return [];
         const json = await res.json();
         if (!json.documents || !Array.isArray(json.documents)) return [];
@@ -234,10 +353,15 @@ export async function fetchAllRegistrationsViaRest(auctionId: string): Promise<a
 }
 
 async function fetchRecentAuctionsViaRest(limitCount = 25): Promise<Array<{ id: string; data: any }>> {
+    if (isQuotaCooldownActive()) return [];
     try {
         const fbConfig = getFirebaseConfig();
         const url = `https://firestore.googleapis.com/v1/projects/${fbConfig.projectId}/databases/(default)/documents/auctions?key=${fbConfig.apiKey}&pageSize=${limitCount}`;
         const res = await fetch(url);
+        if (res.status === 429) {
+            triggerQuotaCooldown();
+            return [];
+        }
         if (!res.ok) return [];
         const json = await res.json();
         if (!json.documents || !Array.isArray(json.documents)) return [];
@@ -252,13 +376,14 @@ async function fetchRecentAuctionsViaRest(limitCount = 25): Promise<Array<{ id: 
 }
 
 async function findAuctionAndRegByOrderId(orderId: string): Promise<{ auctionId: string; registrationId: string } | null> {
-    if (!orderId) return null;
+    if (!orderId || isQuotaCooldownActive()) return null;
     const db = getAdminDb();
 
     // Try Admin SDK across recent auctions first
     try {
         const auctionsSnap = await db.collection('auctions').orderBy('createdAt', 'desc').limit(25).get();
         for (const aDoc of auctionsSnap.docs) {
+            if (isQuotaCooldownActive()) return null;
             const regSnap = await aDoc.ref
                 .collection('registrations')
                 .where('razorpayOrderId', '==', orderId)
@@ -268,12 +393,17 @@ async function findAuctionAndRegByOrderId(orderId: string): Promise<{ auctionId:
                 return { auctionId: aDoc.id, registrationId: regSnap.docs[0].id };
             }
         }
-    } catch {
+    } catch (err) {
+        if (isFirestoreQuotaError(err)) {
+            triggerQuotaCooldown();
+            return null;
+        }
         // Fallback to REST scan if Admin SDK lacks read creds
     }
 
     const recentAuctions = await fetchRecentAuctionsViaRest(25);
     for (const a of recentAuctions) {
+        if (isQuotaCooldownActive()) return null;
         if (!a.data?.registrationConfig?.razorpayKey) continue;
         const regs = await fetchAllRegistrationsViaRest(a.id);
         const match = regs.find((r) => r.razorpayOrderId === orderId);
@@ -284,27 +414,24 @@ async function findAuctionAndRegByOrderId(orderId: string): Promise<{ auctionId:
     return null;
 }
 
-export async function getAuctionRazorpayConfig(auctionId?: string) {
+export async function getAuctionRazorpayConfig(auctionId?: string, prefetchedAuctionData?: any) {
     let keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
     let keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
     let webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
     const envWebhookSecret = webhookSecret;
+    let quotaExceeded = false;
+    let hasAuctionData = false;
 
     if (auctionId) {
-        let auctionData = await fetchAuctionDocViaRest(auctionId);
-
+        let auctionData = prefetchedAuctionData;
         if (!auctionData) {
-            try {
-                const auctionDoc = await getAdminDb().collection('auctions').doc(auctionId).get();
-                if (auctionDoc.exists) {
-                    auctionData = auctionDoc.data() || {};
-                }
-            } catch (err) {
-                console.warn(`[Razorpay Server] Could not fetch auction ${auctionId} config via Admin SDK:`, err);
-            }
+            const res = await getAuctionDataCached(auctionId);
+            auctionData = res.data;
+            quotaExceeded = res.quotaExceeded;
         }
 
         if (auctionData) {
+            hasAuctionData = true;
             const regConfig = auctionData.registrationConfig || {};
             if (regConfig.razorpayKey) keyId = String(regConfig.razorpayKey).trim();
             if (regConfig.razorpaySecret) keySecret = String(regConfig.razorpaySecret).trim();
@@ -312,12 +439,17 @@ export async function getAuctionRazorpayConfig(auctionId?: string) {
         }
     }
 
-    return { keyId, keySecret, webhookSecret, envWebhookSecret };
+    return { keyId, keySecret, webhookSecret, envWebhookSecret, quotaExceeded, hasAuctionData };
 }
 
-export async function getRazorpayClient(auctionId: string) {
-    const config = await getAuctionRazorpayConfig(auctionId);
+export async function getRazorpayClient(auctionId: string, prefetchedAuctionData?: any) {
+    const config = await getAuctionRazorpayConfig(auctionId, prefetchedAuctionData);
     if (!config.keyId || !config.keySecret) {
+        if (config.quotaExceeded && !config.hasAuctionData) {
+            const err: any = new Error('Database daily quota temporarily exceeded. Please try again shortly or upgrade Firebase plan.');
+            err.statusCode = 503;
+            throw err;
+        }
         throw new Error('Razorpay Key ID and Key Secret are not configured. Please add them in tournament registration settings or server environment.');
     }
     const client = new Razorpay({
@@ -400,25 +532,42 @@ export async function syncVerifiedPaymentToFirestore({
 
     try {
         if (registrationId) {
-            const docRef = db.collection('auctions').doc(auctionId).collection('registrations').doc(registrationId);
-            const docSnap = await docRef.get();
-            if (docSnap.exists) {
-                targetRegRef = docRef;
-                regData = docSnap.data();
+            try {
+                const docRef = db.collection('auctions').doc(auctionId).collection('registrations').doc(registrationId);
+                const docSnap = await docRef.get();
+                if (docSnap.exists) {
+                    targetRegRef = docRef;
+                    regData = docSnap.data();
+                }
+            } catch {
+                const restReg = await fetchRegistrationDocViaRest(auctionId, registrationId);
+                if (restReg) {
+                    targetRegRef = db.collection('auctions').doc(auctionId).collection('registrations').doc(registrationId);
+                    regData = restReg;
+                }
             }
         }
 
         if (!targetRegRef && orderId) {
-            const snap = await db
-                .collection('auctions')
-                .doc(auctionId)
-                .collection('registrations')
-                .where('razorpayOrderId', '==', orderId)
-                .limit(1)
-                .get();
-            if (!snap.empty) {
-                targetRegRef = snap.docs[0].ref;
-                regData = snap.docs[0].data();
+            try {
+                const snap = await db
+                    .collection('auctions')
+                    .doc(auctionId)
+                    .collection('registrations')
+                    .where('razorpayOrderId', '==', orderId)
+                    .limit(1)
+                    .get();
+                if (!snap.empty) {
+                    targetRegRef = snap.docs[0].ref;
+                    regData = snap.docs[0].data();
+                }
+            } catch {
+                const allRegs = await fetchAllRegistrationsViaRest(auctionId);
+                const match = allRegs.find((r) => r.razorpayOrderId === orderId);
+                if (match) {
+                    targetRegRef = db.collection('auctions').doc(auctionId).collection('registrations').doc(match.id);
+                    regData = match;
+                }
             }
         }
 
@@ -452,15 +601,13 @@ export async function syncVerifiedPaymentToFirestore({
         let isAutoApprove = false;
         let auctionData: any = {};
         try {
-            const auctionDoc = await db.collection('auctions').doc(auctionId).get();
-            auctionData = auctionDoc.data() || {};
-            isAutoApprove = !!auctionData.registrationConfig?.autoApprove;
-        } catch {
-            const restAuction = await fetchAuctionDocViaRest(auctionId);
-            if (restAuction) {
-                auctionData = restAuction;
-                isAutoApprove = !!restAuction.registrationConfig?.autoApprove;
+            const { data } = await getAuctionDataCached(auctionId);
+            if (data) {
+                auctionData = data;
+                isAutoApprove = !!data.registrationConfig?.autoApprove;
             }
+        } catch {
+            // fallback
         }
 
         const updatePayload: any = {
@@ -514,7 +661,7 @@ export async function syncVerifiedPaymentToFirestore({
                     console.log(`[Syncing Payment] Auto-approved player ${regData.fullName} added to player pool.`);
                 }
             } catch (poolErr) {
-                console.error('[Syncing Payment] Error auto-adding player to pool:', poolErr);
+                console.warn('[Syncing Payment] Auto-add player note:', poolErr);
             }
         }
 
@@ -526,7 +673,7 @@ export async function syncVerifiedPaymentToFirestore({
         };
     } catch (err: any) {
         const msg = err?.message || String(err);
-        console.error('[Syncing Payment] Firestore write error:', msg);
+        console.warn('[Syncing Payment] Server write deferred to client/admin sync:', msg);
         return {
             updated: false,
             serverSynced: false,
@@ -537,10 +684,21 @@ export async function syncVerifiedPaymentToFirestore({
 }
 
 async function checkFirebaseAdminConnectivity(): Promise<boolean> {
+    if (cachedHealthStatus && Date.now() - cachedHealthStatus.checkedAt < HEALTH_CACHE_TTL_MS) {
+        return cachedHealthStatus.ready;
+    }
+    if (isQuotaCooldownActive()) {
+        return cachedHealthStatus?.ready ?? false;
+    }
     try {
         await getAdminDb().collection('appConfig').doc('globalSettings').get();
+        cachedHealthStatus = { ready: true, checkedAt: Date.now() };
         return true;
-    } catch {
+    } catch (err) {
+        if (isFirestoreQuotaError(err)) {
+            triggerQuotaCooldown();
+        }
+        cachedHealthStatus = { ready: false, checkedAt: Date.now() };
         return false;
     }
 }
@@ -584,17 +742,14 @@ export async function handleCreateRazorpayOrder(req: any, res: any) {
         }
 
         const db = getAdminDb();
-        let auctionData = await fetchAuctionDocViaRest(auctionId);
-        if (!auctionData) {
-            try {
-                const auctionDoc = await db.collection('auctions').doc(auctionId).get();
-                if (auctionDoc.exists) auctionData = auctionDoc.data() || {};
-            } catch (err) {
-                console.warn(`[Create Order] Admin SDK could not fetch auction ${auctionId}:`, err);
-            }
-        }
+        const { data: auctionData, quotaExceeded } = await getAuctionDataCached(auctionId);
 
         if (!auctionData) {
+            if (quotaExceeded) {
+                return res.status(503).json({
+                    error: 'Database daily quota temporarily exceeded. Please try again after reset or upgrade Firebase plan.',
+                });
+            }
             return res.status(404).json({ error: 'Auction tournament not found' });
         }
 
@@ -636,7 +791,7 @@ export async function handleCreateRazorpayOrder(req: any, res: any) {
             return res.status(400).json({ error: 'This registration has zero fee and does not require Razorpay payment.' });
         }
 
-        const { client, config } = await getRazorpayClient(auctionId);
+        const { client, config } = await getRazorpayClient(auctionId, auctionData);
 
         let regRef = db.collection('auctions').doc(auctionId).collection('registrations').doc();
         let reusedExistingDraft = false;
@@ -727,8 +882,9 @@ export async function handleCreateRazorpayOrder(req: any, res: any) {
         });
     } catch (error: any) {
         const errorDesc = getRazorpayErrorMessage(error);
+        const status = error?.statusCode === 503 || isFirestoreQuotaError(error) ? 503 : 400;
         console.warn('[Create Razorpay Order Notice]:', errorDesc);
-        return res.status(400).json({
+        return res.status(status).json({
             error: errorDesc || 'Failed to create payment order. Please verify Razorpay credentials.',
         });
     }
@@ -968,6 +1124,34 @@ export async function handleWebhookPost(req: any, res: any) {
     }
 }
 
+async function ensurePaymentCaptured(client: Razorpay, payment: any): Promise<any | null> {
+    if (!payment) return null;
+    if (payment.status === 'captured') return payment;
+    if (payment.status === 'authorized') {
+        try {
+            const captured = await client.payments.capture(
+                payment.id,
+                payment.amount,
+                payment.currency || 'INR'
+            );
+            if (captured && (captured.status === 'captured' || captured.captured)) {
+                return captured;
+            }
+        } catch (capErr: any) {
+            const msg = getRazorpayErrorMessage(capErr).toLowerCase();
+            if (msg.includes('already been captured') || msg.includes('already captured')) {
+                const refreshed = await client.payments.fetch(payment.id).catch(() => null);
+                if (refreshed?.status === 'captured') return refreshed;
+            } else {
+                console.warn(`[Capture Payment Note] ${payment.id}:`, getRazorpayErrorMessage(capErr));
+            }
+        }
+        const reFetched = await client.payments.fetch(payment.id).catch(() => null);
+        if (reFetched?.status === 'captured') return reFetched;
+    }
+    return null;
+}
+
 export async function handleVerifyPayment(req: any, res: any) {
     setCorsHeaders(res);
     if (req.method === 'OPTIONS') return res.status(204).end();
@@ -993,9 +1177,10 @@ export async function handleVerifyPayment(req: any, res: any) {
             return res.status(400).json({ error: 'Invalid payment signature. Verification failed.' });
         }
 
-        const payment = await client.payments.fetch(razorpayPaymentId);
-        if (payment.status !== 'captured') {
-            return res.status(400).json({ error: `Payment is not in captured state. Current state: ${payment.status}` });
+        const fetchedPayment = await client.payments.fetch(razorpayPaymentId);
+        const payment = await ensurePaymentCaptured(client, fetchedPayment);
+        if (!payment || payment.status !== 'captured') {
+            return res.status(400).json({ error: `Payment is not in captured state. Current state: ${fetchedPayment?.status || 'unknown'}` });
         }
 
         const allowedSources = ['CHECKOUT_CALLBACK', 'REDIRECT_CALLBACK', 'RETURN_RECONCILE'];
@@ -1033,75 +1218,137 @@ export async function handleRazorpayCallback(req: any, res: any) {
     if (req.method === 'OPTIONS') return res.status(204).end();
 
     const redirectTo = (location: string) => {
-        if (typeof res.redirect === 'function') {
-            return res.redirect(302, location);
+        try {
+            res.statusCode = 303;
+            res.setHeader('Location', location);
+            return res.end();
+        } catch {
+            return res.end();
         }
-        res.statusCode = 302;
-        res.setHeader('Location', location);
-        return res.end();
+    };
+
+    const pickScalar = (val: any): string => {
+        if (Array.isArray(val)) return String(val[0] ?? '');
+        if (val === undefined || val === null) return '';
+        return String(val);
     };
 
     const sanitizeId = (val: any) => {
-        const str = typeof val === 'string' ? val.trim() : '';
+        const str = pickScalar(val).trim();
         return /^[a-zA-Z0-9_-]{1,80}$/.test(str) ? str : '';
     };
 
-    const rawAuctionId = req.query?.auctionId ?? req.body?.auctionId;
-    const rawRegId = req.query?.regId ?? req.body?.regId ?? req.query?.registrationId ?? req.body?.registrationId;
-    let safeAuctionId = sanitizeId(rawAuctionId);
-    let safeRegId = sanitizeId(rawRegId);
+    let safeAuctionId = sanitizeId(req.query?.auctionId);
+    let safeRegId = sanitizeId(req.query?.regId ?? req.query?.registrationId);
 
-    const paymentId = String(req.body?.razorpay_payment_id ?? req.query?.razorpay_payment_id ?? '').trim();
-    const orderId = String(req.body?.razorpay_order_id ?? req.query?.razorpay_order_id ?? '').trim();
-    const signature = String(req.body?.razorpay_signature ?? req.query?.razorpay_signature ?? '').trim();
+    try {
+        let parsedBody: Record<string, any> =
+            req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? { ...req.body } : {};
 
-    const errDesc = String(
-        req.body?.error?.description ??
-        req.body?.['error[description]'] ??
-        req.query?.['error[description]'] ??
-        req.body?.error?.reason ??
-        req.body?.['error[reason]'] ??
-        ''
-    ).trim();
-
-    if (!safeAuctionId && orderId) {
-        try {
-            const matched = await findAuctionAndRegByOrderId(orderId);
-            if (matched) {
-                safeAuctionId = sanitizeId(matched.auctionId);
-                if (!safeRegId) safeRegId = sanitizeId(matched.registrationId);
+        if (!parsedBody.razorpay_payment_id && !parsedBody.error) {
+            try {
+                const raw = await readRawBody(req);
+                const rawText = raw.toString('utf8').trim();
+                if (rawText) {
+                    if (rawText.startsWith('{')) {
+                        parsedBody = { ...parsedBody, ...JSON.parse(rawText) };
+                    } else {
+                        const params = new URLSearchParams(rawText);
+                        params.forEach((v, k) => {
+                            if (!(k in parsedBody)) parsedBody[k] = v;
+                        });
+                    }
+                }
+            } catch {
+                // ignore raw body fallback errors
             }
-        } catch {
-            // ignore lookup error
         }
-    }
 
-    if (!safeAuctionId) {
-        return redirectTo('/#/');
-    }
+        if (!safeAuctionId) safeAuctionId = sanitizeId(parsedBody.auctionId);
+        if (!safeRegId) safeRegId = sanitizeId(parsedBody.regId ?? parsedBody.registrationId);
 
-    const baseRegPath = `/#/auction/${encodeURIComponent(safeAuctionId)}/register`;
+        const paymentId = pickScalar(parsedBody.razorpay_payment_id ?? req.query?.razorpay_payment_id).trim();
+        const orderId = pickScalar(parsedBody.razorpay_order_id ?? req.query?.razorpay_order_id).trim();
+        const signature = pickScalar(parsedBody.razorpay_signature ?? req.query?.razorpay_signature).trim();
 
-    if (paymentId && orderId && signature) {
-        try {
-            const { config, client } = await getRazorpayClient(safeAuctionId);
-            const expectedSign = crypto
-                .createHmac('sha256', config.keySecret)
-                .update(`${orderId}|${paymentId}`)
-                .digest('hex');
+        const errDesc = pickScalar(
+            parsedBody.error?.description ??
+            parsedBody['error[description]'] ??
+            req.query?.['error[description]'] ??
+            parsedBody.error?.reason ??
+            parsedBody['error[reason]'] ??
+            ''
+        ).trim();
 
-            const sigBuf = Buffer.from(signature.toLowerCase(), 'utf8');
-            const expBuf = Buffer.from(expectedSign.toLowerCase(), 'utf8');
-            const isValidSig = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+        if (!safeAuctionId && orderId) {
+            try {
+                const matched = await findAuctionAndRegByOrderId(orderId);
+                if (matched) {
+                    safeAuctionId = sanitizeId(matched.auctionId);
+                    if (!safeRegId) safeRegId = sanitizeId(matched.registrationId);
+                }
+            } catch {
+                // ignore lookup error
+            }
+        }
 
-            if (isValidSig) {
-                const payment = await client.payments.fetch(paymentId);
+        if (!safeAuctionId) {
+            return redirectTo('/#/');
+        }
+
+        const baseRegPath = `/#/auction/${encodeURIComponent(safeAuctionId)}/register`;
+
+        if (paymentId && orderId && signature) {
+            try {
+                const { config, client } = await getRazorpayClient(safeAuctionId);
+                const expectedSign = crypto
+                    .createHmac('sha256', config.keySecret)
+                    .update(`${orderId}|${paymentId}`)
+                    .digest('hex');
+
+                const sigBuf = Buffer.from(signature.toLowerCase(), 'utf8');
+                const expBuf = Buffer.from(expectedSign.toLowerCase(), 'utf8');
+                const isValidSig = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+
+                if (isValidSig) {
+                    const fetched = await client.payments.fetch(paymentId);
+                    const payment = await ensurePaymentCaptured(client, fetched);
+                    if (payment && payment.status === 'captured') {
+                        const syncResult = await syncVerifiedPaymentToFirestore({
+                            auctionId: safeAuctionId,
+                            registrationId: safeRegId || undefined,
+                            orderId,
+                            paymentId,
+                            amountInPaise: Number(payment.amount),
+                            method: payment.method || 'UPI',
+                            verifiedVia: 'REDIRECT_CALLBACK',
+                        });
+
+                        const finalRegId = sanitizeId(syncResult.registrationId) || safeRegId;
+                        const qs = new URLSearchParams({
+                            ...(finalRegId ? { regId: finalRegId } : {}),
+                            payment: 'received',
+                            paymentId,
+                            orderId,
+                        });
+                        return redirectTo(`${baseRegPath}?${qs.toString()}`);
+                    }
+                }
+            } catch (cbErr: any) {
+                console.warn('[Razorpay Callback] Verification fallback:', getRazorpayErrorMessage(cbErr));
+            }
+        } else if (paymentId) {
+            // Handle callback redirect when Razorpay passes paymentId without orderId/signature
+            try {
+                const { client } = await getRazorpayClient(safeAuctionId);
+                const fetched = await client.payments.fetch(paymentId);
+                const payment = await ensurePaymentCaptured(client, fetched);
                 if (payment && payment.status === 'captured') {
                     const syncResult = await syncVerifiedPaymentToFirestore({
                         auctionId: safeAuctionId,
-                        registrationId: safeRegId || undefined,
-                        orderId,
-                        paymentId,
+                        registrationId: safeRegId || payment.notes?.registrationId || undefined,
+                        orderId: orderId || payment.order_id || undefined,
+                        paymentId: payment.id,
                         amountInPaise: Number(payment.amount),
                         method: payment.method || 'UPI',
                         verifiedVia: 'REDIRECT_CALLBACK',
@@ -1111,49 +1358,64 @@ export async function handleRazorpayCallback(req: any, res: any) {
                     const qs = new URLSearchParams({
                         ...(finalRegId ? { regId: finalRegId } : {}),
                         payment: 'received',
-                        paymentId,
-                        orderId,
+                        paymentId: payment.id,
+                        ...(orderId || payment.order_id ? { orderId: orderId || payment.order_id } : {}),
                     });
                     return redirectTo(`${baseRegPath}?${qs.toString()}`);
                 }
+            } catch (cbErr: any) {
+                console.warn('[Razorpay Callback] Payment fetch fallback:', getRazorpayErrorMessage(cbErr));
             }
-        } catch (cbErr: any) {
-            console.warn('[Razorpay Callback] Verification fallback to draft:', getRazorpayErrorMessage(cbErr));
         }
-    }
 
-    // Payment was cancelled, failed, or not yet captured — keep as Draft and return user cleanly
-    if (safeRegId) {
-        try {
-            const db = getAdminDb();
-            const regRef = db.collection('auctions').doc(safeAuctionId).collection('registrations').doc(safeRegId);
-            const snap = await regRef.get();
-            if (snap.exists && snap.data()?.paymentStatus !== 'PAID') {
-                await regRef.update({
-                    isDraft: true,
-                    draftUpdatedAt: Date.now(),
-                    paymentStatus: errDesc ? 'FAILED' : 'PENDING_PAYMENT',
-                    ...(errDesc ? { lastPaymentError: errDesc.slice(0, 200) } : {}),
-                    updatedAt: FieldValue.serverTimestamp(),
-                });
+        // Payment was cancelled, failed, or not yet captured — keep as Draft and return user cleanly
+        if (safeRegId) {
+            try {
+                const db = getAdminDb();
+                const regRef = db.collection('auctions').doc(safeAuctionId).collection('registrations').doc(safeRegId);
+                const snap = await regRef.get();
+                if (snap.exists && snap.data()?.paymentStatus !== 'PAID') {
+                    await regRef.update({
+                        isDraft: true,
+                        draftUpdatedAt: Date.now(),
+                        paymentStatus: errDesc ? 'FAILED' : 'PENDING_PAYMENT',
+                        ...(errDesc ? { lastPaymentError: errDesc.slice(0, 200) } : {}),
+                        updatedAt: FieldValue.serverTimestamp(),
+                    });
+                }
+            } catch {
+                // Non-blocking if Admin SDK credentials are unavailable
             }
-        } catch {
-            // Non-blocking if Admin SDK credentials are unavailable
         }
-    }
 
-    const draftQs = new URLSearchParams({
-        ...(safeRegId ? { regId: safeRegId } : {}),
-        payment: 'draft',
-        ...(errDesc ? { reason: errDesc.slice(0, 120) } : {}),
-    });
-    return redirectTo(`${baseRegPath}?${draftQs.toString()}`);
+        const draftQs = new URLSearchParams({
+            ...(safeRegId ? { regId: safeRegId } : {}),
+            payment: 'draft',
+            ...(errDesc ? { reason: errDesc.slice(0, 120) } : {}),
+        });
+        return redirectTo(`${baseRegPath}?${draftQs.toString()}`);
+    } catch (outerErr: any) {
+        console.warn('[Razorpay Callback] Unexpected error fallback:', getRazorpayErrorMessage(outerErr));
+        if (safeAuctionId) {
+            const fallbackQs = new URLSearchParams({
+                ...(safeRegId ? { regId: safeRegId } : {}),
+                payment: 'draft',
+            });
+            return redirectTo(`/#/auction/${encodeURIComponent(safeAuctionId)}/register?${fallbackQs.toString()}`);
+        }
+        return redirectTo('/#/');
+    }
 }
 
 export async function handleReconcilePayment(req: any, res: any) {
     setCorsHeaders(res);
     if (req.method === 'OPTIONS') return res.status(204).end();
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+
+    const normMobile10 = (v: any) => {
+        const d = String(v || '').replace(/\D/g, '');
+        return d.length >= 10 ? d.slice(-10) : d;
+    };
 
     try {
         const { auctionId, registrationId, razorpayOrderId, razorpayPaymentId } = req.body || {};
@@ -1167,12 +1429,14 @@ export async function handleReconcilePayment(req: any, res: any) {
         if (registrationId || razorpayOrderId || razorpayPaymentId) {
             let orderIdToFetch = razorpayOrderId;
             let paymentIdToFetch = razorpayPaymentId;
+            let regDocMobile = '';
 
-            if (registrationId && !orderIdToFetch && !paymentIdToFetch) {
+            if (registrationId && (!orderIdToFetch || !paymentIdToFetch)) {
                 const restReg = await fetchRegistrationDocViaRest(auctionId, registrationId);
                 if (restReg) {
-                    orderIdToFetch = restReg.razorpayOrderId;
-                    paymentIdToFetch = restReg.razorpayPaymentId;
+                    if (!orderIdToFetch) orderIdToFetch = restReg.razorpayOrderId;
+                    if (!paymentIdToFetch) paymentIdToFetch = restReg.razorpayPaymentId;
+                    regDocMobile = normMobile10(restReg.mobile);
                 } else {
                     try {
                         const regDoc = await db
@@ -1183,8 +1447,9 @@ export async function handleReconcilePayment(req: any, res: any) {
                             .get();
                         if (regDoc.exists) {
                             const data = regDoc.data();
-                            orderIdToFetch = data?.razorpayOrderId;
-                            paymentIdToFetch = data?.razorpayPaymentId;
+                            if (!orderIdToFetch) orderIdToFetch = data?.razorpayOrderId;
+                            if (!paymentIdToFetch) paymentIdToFetch = data?.razorpayPaymentId;
+                            regDocMobile = normMobile10(data?.mobile);
                         }
                     } catch {
                         // ignore
@@ -1197,7 +1462,7 @@ export async function handleReconcilePayment(req: any, res: any) {
             if (paymentIdToFetch && typeof paymentIdToFetch === 'string' && paymentIdToFetch.trim().startsWith('pay_')) {
                 try {
                     const p = await client.payments.fetch(paymentIdToFetch.trim());
-                    if (p && p.status === 'captured') capturedPayment = p;
+                    capturedPayment = await ensurePaymentCaptured(client, p);
                 } catch (e: any) {
                     console.warn(`[Reconcile] Payment ID ${paymentIdToFetch} fetch note:`, getRazorpayErrorMessage(e));
                 }
@@ -1207,9 +1472,37 @@ export async function handleReconcilePayment(req: any, res: any) {
                 try {
                     const paymentsList = await client.orders.fetchPayments(orderIdToFetch.trim());
                     const items = paymentsList?.items || [];
-                    capturedPayment = items.find((p: any) => p.status === 'captured');
+                    const candidate =
+                        items.find((p: any) => p.status === 'captured') ||
+                        items.find((p: any) => p.status === 'authorized');
+                    if (candidate) {
+                        capturedPayment = await ensurePaymentCaptured(client, candidate);
+                    }
                 } catch (e: any) {
                     console.warn(`[Reconcile] Order ID ${orderIdToFetch} fetch note:`, getRazorpayErrorMessage(e));
+                }
+            }
+
+            if (!capturedPayment && registrationId) {
+                try {
+                    const recentList = await client.payments.all({ count: 50 });
+                    const items = (recentList?.items || []).filter(
+                        (p: any) => p.status === 'captured' || p.status === 'authorized'
+                    );
+                    const match =
+                        items.find((p: any) => p.notes?.registrationId === registrationId) ||
+                        (regDocMobile.length >= 10
+                            ? items.find(
+                                  (p: any) =>
+                                      p.notes?.auctionId === auctionId &&
+                                      normMobile10(p.notes?.playerMobile || p.contact) === regDocMobile
+                              )
+                            : undefined);
+                    if (match) {
+                        capturedPayment = await ensurePaymentCaptured(client, match);
+                    }
+                } catch {
+                    // ignore recent payments fallback error
                 }
             }
 
@@ -1242,21 +1535,38 @@ export async function handleReconcilePayment(req: any, res: any) {
             });
         }
 
-        let pendingList: any[] = [];
-        const allRegistrations = await fetchAllRegistrationsViaRest(auctionId);
-        if (allRegistrations.length > 0) {
-            pendingList = allRegistrations.filter((r) => r.paymentStatus === 'PENDING_PAYMENT' || r.paymentStatus === 'FAILED');
-        } else {
+        let allRegistrations = await fetchAllRegistrationsViaRest(auctionId);
+        if (allRegistrations.length === 0) {
             try {
-                const pendingSnap = await db
-                    .collection('auctions')
-                    .doc(auctionId)
-                    .collection('registrations')
-                    .where('paymentStatus', 'in', ['PENDING_PAYMENT', 'FAILED'])
-                    .get();
-                pendingList = pendingSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                const snap = await db.collection('auctions').doc(auctionId).collection('registrations').get();
+                allRegistrations = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
             } catch (err: any) {
-                console.warn('[Reconcile Bulk] Admin SDK pending query warning:', err.message);
+                console.warn('[Reconcile Bulk] Admin SDK query warning:', err.message);
+            }
+        }
+
+        const pendingList = allRegistrations.filter(
+            (r) =>
+                r.paymentStatus !== 'PAID' &&
+                r.paymentStatus !== 'COMPLETED' &&
+                r.paymentStatus !== 'FREE' &&
+                r.paymentStatus !== 'ADMIN_EXEMPT' &&
+                (r.paymentStatus === 'PENDING_PAYMENT' || r.paymentStatus === 'FAILED' || r.isDraft)
+        );
+
+        const usedPaymentIds = new Set(
+            allRegistrations.map((r) => r.razorpayPaymentId).filter((pid) => typeof pid === 'string' && pid.trim())
+        );
+
+        let recentPayments: any[] = [];
+        if (pendingList.length > 0) {
+            try {
+                const recentResp = await client.payments.all({ count: 100 });
+                recentPayments = (recentResp?.items || []).filter(
+                    (p: any) => (p.status === 'captured' || p.status === 'authorized') && !usedPaymentIds.has(p.id)
+                );
+            } catch (err: any) {
+                console.warn('[Reconcile Bulk] Recent payments fetch note:', getRazorpayErrorMessage(err));
             }
         }
 
@@ -1265,38 +1575,69 @@ export async function handleReconcilePayment(req: any, res: any) {
 
         for (const reg of pendingList) {
             const orderId = reg.razorpayOrderId;
-            if (!orderId || typeof orderId !== 'string' || !orderId.trim().startsWith('order_')) continue;
+            let captured: any = null;
 
-            try {
-                const paymentsList = await client.orders.fetchPayments(orderId.trim());
-                const captured = (paymentsList?.items || []).find((p: any) => p.status === 'captured');
-
-                if (captured) {
-                    await syncVerifiedPaymentToFirestore({
-                        auctionId,
-                        registrationId: reg.id,
-                        orderId,
-                        paymentId: captured.id,
-                        amountInPaise: Number(captured.amount),
-                        method: captured.method || 'UPI',
-                        verifiedVia: 'ADMIN_RECONCILE',
-                    });
-                    const item = {
-                        registrationId: reg.id,
-                        playerName: reg.fullName,
-                        orderId,
-                        paymentId: captured.id,
-                        amount: Number(captured.amount) / 100,
-                        method: captured.method || 'UPI',
-                        status: 'RECONCILED_TO_PAID',
-                    };
-                    results.push(item);
-                    reconciledItems.push(item);
-                } else {
-                    results.push({ registrationId: reg.id, playerName: reg.fullName, status: 'NO_PAYMENT_FOUND' });
+            if (orderId && typeof orderId === 'string' && orderId.trim().startsWith('order_')) {
+                try {
+                    const paymentsList = await client.orders.fetchPayments(orderId.trim());
+                    const items = paymentsList?.items || [];
+                    const candidate =
+                        items.find((p: any) => p.status === 'captured') ||
+                        items.find((p: any) => p.status === 'authorized');
+                    if (candidate) {
+                        captured = await ensurePaymentCaptured(client, candidate);
+                    }
+                } catch (err: any) {
+                    console.warn(`[Reconcile Bulk] Order ${orderId} check note:`, getRazorpayErrorMessage(err));
                 }
-            } catch (err: any) {
-                results.push({ registrationId: reg.id, playerName: reg.fullName, status: 'ERROR', error: getRazorpayErrorMessage(err) });
+            }
+
+            if (!captured && recentPayments.length > 0) {
+                const regMob = normMobile10(reg.mobile);
+                const candidate =
+                    recentPayments.find(
+                        (p) => !usedPaymentIds.has(p.id) && p.notes?.registrationId === reg.id
+                    ) ||
+                    (orderId
+                        ? recentPayments.find((p) => !usedPaymentIds.has(p.id) && p.order_id === orderId)
+                        : undefined) ||
+                    (regMob.length >= 10
+                        ? recentPayments.find(
+                              (p) =>
+                                  !usedPaymentIds.has(p.id) &&
+                                  p.notes?.auctionId === auctionId &&
+                                  normMobile10(p.notes?.playerMobile || p.contact) === regMob
+                          )
+                        : undefined);
+                if (candidate) {
+                    captured = await ensurePaymentCaptured(client, candidate);
+                }
+            }
+
+            if (captured) {
+                usedPaymentIds.add(captured.id);
+                await syncVerifiedPaymentToFirestore({
+                    auctionId,
+                    registrationId: reg.id,
+                    orderId: orderId || captured.order_id,
+                    paymentId: captured.id,
+                    amountInPaise: Number(captured.amount),
+                    method: captured.method || 'UPI',
+                    verifiedVia: 'ADMIN_RECONCILE',
+                });
+                const item = {
+                    registrationId: reg.id,
+                    playerName: reg.fullName,
+                    orderId: orderId || captured.order_id || '',
+                    paymentId: captured.id,
+                    amount: Number(captured.amount) / 100,
+                    method: captured.method || 'UPI',
+                    status: 'RECONCILED_TO_PAID',
+                };
+                results.push(item);
+                reconciledItems.push(item);
+            } else {
+                results.push({ registrationId: reg.id, playerName: reg.fullName, status: 'NO_PAYMENT_FOUND' });
             }
         }
 

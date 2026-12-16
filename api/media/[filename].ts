@@ -1,4 +1,4 @@
-import { handleGetMedia } from '../../lib/mediaService';
+import { handleGetMedia } from '../../lib/mediaService.ts';
 
 export default async function handler(req: any, res: any) {
     if (req.method !== 'GET' && req.method !== 'HEAD') {

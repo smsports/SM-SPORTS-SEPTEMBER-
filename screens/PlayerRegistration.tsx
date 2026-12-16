@@ -567,6 +567,7 @@ const PlayerRegistration: React.FC = () => {
     } | null>(null);
     const [reconcilingReturn, setReconcilingReturn] = useState(false);
     const activeReconcileRef = useRef(false);
+    const paymentSubmitLockRef = useRef(false);
     const pendingUnsubRef = useRef<(() => void) | null>(null);
     const draftBannerRef = useRef<HTMLDivElement | null>(null);
 
@@ -1057,7 +1058,7 @@ const PlayerRegistration: React.FC = () => {
             setPaymentVerifiedInfo({
                 paymentId: data?.razorpayPaymentId || paymentIdParam || '',
                 verifiedVia: data?.paymentVerifiedVia || fallbackVerifiedVia || 'REDIRECT_CALLBACK',
-                amount: data?.amountPaid || data?.finalFeePaid || finalFee || config?.fee || 0,
+                amount: data?.amountPaid || data?.finalFeePaid || config?.fee || finalFee || 0,
             });
             setDraftNotice({ show: false, status: 'DISMISSED' });
             localStorage.removeItem(`pending_reg_${id}`);
@@ -1617,16 +1618,56 @@ const PlayerRegistration: React.FC = () => {
 
     const initiateRazorpayPayment = async () => {
         if (!id) return;
+        if (paymentSubmitLockRef.current) {
+            console.warn("Razorpay payment initiation already in progress.");
+            return;
+        }
         if (!isRazorpayLoaded) { 
             alert("Payment gateway script is loading, please try again in a moment."); 
             setSubmitting(false); 
             return; 
         }
 
+        paymentSubmitLockRef.current = true;
         try {
             setSubmitting(true);
             setDraftNotice({ show: false, status: 'DISMISSED' });
-            const existingDraftId = localStorage.getItem(`pending_reg_${id}`) || '';
+            let existingDraftId =
+                draftNotice.regId ||
+                searchParams.get('regId') ||
+                localStorage.getItem(`pending_reg_${id}`) ||
+                '';
+
+            // If no draft ID cached locally, check Firestore for a recent unpaid Draft with the same mobile & name
+            if (!existingDraftId && formData.mobile?.trim()) {
+                try {
+                    const mobileClean = formData.mobile.trim();
+                    const nameClean = (formData.fullName || '').trim().toLowerCase();
+                    const matchSnap = await db
+                        .collection('auctions')
+                        .doc(id)
+                        .collection('registrations')
+                        .where('mobile', '==', mobileClean)
+                        .get();
+                    const existingDraft = matchSnap.docs
+                        .map((d) => ({ id: d.id, data: d.data() || {} }))
+                        .filter(
+                            ({ data }) =>
+                                data.isDraft === true &&
+                                data.paymentStatus !== 'PAID' &&
+                                data.paymentStatus !== 'COMPLETED' &&
+                                data.status !== 'APPROVED' &&
+                                (!nameClean || String(data.fullName || '').trim().toLowerCase() === nameClean)
+                        )
+                        .sort((a, b) => (b.data.draftUpdatedAt || b.data.submittedAt || 0) - (a.data.draftUpdatedAt || a.data.submittedAt || 0))[0];
+                    if (existingDraft) {
+                        existingDraftId = existingDraft.id;
+                    }
+                } catch {
+                    // non-blocking lookup
+                }
+            }
+
             const generatedID = playerID || `WAR-${Math.floor(1000 + Math.random() * 9000)}`;
             setPlayerID(generatedID);
 
@@ -1743,14 +1784,35 @@ const PlayerRegistration: React.FC = () => {
                     registrationId = pendingDocRef.id;
                 }
             } else if (!serverPersisted) {
-                await db.collection('auctions').doc(id).collection('registrations').doc(registrationId).set(
-                    {
-                        ...draftDocPayload,
-                        id: registrationId,
-                        submittedAt: Date.now()
-                    },
-                    { merge: true }
-                );
+                try {
+                    const targetRef = db.collection('auctions').doc(id).collection('registrations').doc(registrationId);
+                    const existingSnap = await targetRef.get().catch(() => null);
+                    if (existingSnap?.exists) {
+                        await targetRef.update({
+                            ...draftDocPayload,
+                            id: registrationId,
+                        });
+                    } else {
+                        await targetRef.set(
+                            {
+                                ...draftDocPayload,
+                                id: registrationId,
+                                submittedAt: Date.now()
+                            },
+                            { merge: true }
+                        );
+                    }
+                } catch {
+                    // Doc already exists (or update skipped under rules); keep the same registrationId without creating a duplicate doc.
+                    const checkSnap = await db.collection('auctions').doc(id).collection('registrations').doc(registrationId).get().catch(() => null);
+                    if (checkSnap && !checkSnap.exists) {
+                        const fallbackRef = await db.collection('auctions').doc(id).collection('registrations').add({
+                            ...draftDocPayload,
+                            submittedAt: Date.now()
+                        });
+                        registrationId = fallbackRef.id;
+                    }
+                }
             }
 
             // Persist draft registration ID so retries reuse the same doc and redirects recover state
@@ -1803,80 +1865,89 @@ const PlayerRegistration: React.FC = () => {
                 },
                 theme: { color: (isClassicNeon || isNavyGolden) ? "#A6FF00" : "#fbbf24" },
                 handler: async (response: any) => {
-                    // Immediate checkout success callback (no webhook required)
+                    // 1. Always verify signature & capture state on backend FIRST (never block on client Firestore rules)
+                    let verifiedServerData: any = null;
                     try {
-                        const updateData: any = {
-                            paymentStatus: 'PAID',
-                            isDraft: false,
-                            paymentVerifiedVia: 'CHECKOUT_CALLBACK',
-                            lastPaymentError: '',
-                            razorpayPaymentId: response.razorpay_payment_id || '',
-                            amountPaid: finalFee,
-                            paymentVerifiedAt: Date.now()
-                        };
-                        if (response.razorpay_order_id) {
-                            updateData.razorpayOrderId = response.razorpay_order_id;
+                        const verifyRes = await fetch('/api/verify-payment', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                auctionId: id,
+                                registrationId,
+                                razorpayOrderId: response.razorpay_order_id,
+                                razorpayPaymentId: response.razorpay_payment_id,
+                                razorpaySignature: response.razorpay_signature,
+                                verifiedVia: 'CHECKOUT_CALLBACK',
+                            })
+                        });
+                        if (verifyRes.ok && (verifyRes.headers.get('content-type') || '').includes('application/json')) {
+                            verifiedServerData = await verifyRes.json();
                         }
-                        if (config?.autoApprove) {
-                            updateData.status = 'APPROVED';
-                        }
-                        await db.collection('auctions').doc(id).collection('registrations').doc(registrationId).update(updateData);
-
-                        if (config?.autoApprove) {
-                            try {
-                                const playersCol = db.collection('auctions').doc(id).collection('players');
-                                const existing = await playersCol.where('name', '==', formData.fullName).get();
-                                if (existing.empty) {
-                                    await playersCol.add({
-                                        name: formData.fullName,
-                                        photoUrl: cleanSubmissionData.profilePic || profilePic || '',
-                                        category: formData.category || 'Standard',
-                                        role: formData.playerType || 'All Rounder',
-                                        basePrice: Number(formData.basePrice) || auction?.basePrice || 0,
-                                        nationality: 'India',
-                                        mobile: formData.mobile || '',
-                                        gender: formData.gender || '',
-                                        dob: formData.dob || '',
-                                        jerseyName: formData.jerseyName || '',
-                                        jerseyNumber: formData.jerseyNumber || '',
-                                        jerseySize: formData.jerseySize || '',
-                                        speciality: formData.playerType || 'All Rounder',
-                                        stats: { matches: 0, runs: 0, wickets: 0 },
-                                        registrationId: registrationId
-                                    });
-                                }
-                            } catch (poolErr) {
-                                console.warn("Player pool addition warning:", poolErr);
-                            }
-                        }
-
-                        // Verify payment signature and capture state on backend
-                        try {
-                            await fetch('/api/verify-payment', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    auctionId: id,
-                                    registrationId,
-                                    razorpayOrderId: response.razorpay_order_id,
-                                    razorpayPaymentId: response.razorpay_payment_id,
-                                    razorpaySignature: response.razorpay_signature,
-                                    verifiedVia: 'CHECKOUT_CALLBACK',
-                                })
-                            });
-                        } catch {
-                            // Non-blocking: client already verified and updated Firestore
-                        }
-                    } catch (updateErr) {
-                        console.error("Firestore payment update error:", updateErr);
+                    } catch (verifyErr) {
+                        console.warn('[Verify Payment] Backend call notice:', verifyErr);
                     }
+
+                    // 2. Client-side Firestore fallback (succeeds when signed in as admin or if serverSynced was false & rules permit)
+                    if (!verifiedServerData?.serverSynced) {
+                        try {
+                            const updateData: any = {
+                                paymentStatus: 'PAID',
+                                isDraft: false,
+                                paymentVerifiedVia: 'CHECKOUT_CALLBACK',
+                                lastPaymentError: '',
+                                razorpayPaymentId: response.razorpay_payment_id || '',
+                                amountPaid: verifiedServerData?.amount || finalFee,
+                                paymentVerifiedAt: Date.now()
+                            };
+                            if (response.razorpay_order_id) {
+                                updateData.razorpayOrderId = response.razorpay_order_id;
+                            }
+                            if (config?.autoApprove) {
+                                updateData.status = 'APPROVED';
+                            }
+                            await db.collection('auctions').doc(id).collection('registrations').doc(registrationId).update(updateData);
+
+                            if (config?.autoApprove) {
+                                try {
+                                    const playersCol = db.collection('auctions').doc(id).collection('players');
+                                    const existing = await playersCol.where('name', '==', formData.fullName).get();
+                                    if (existing.empty) {
+                                        await playersCol.add({
+                                            name: formData.fullName,
+                                            photoUrl: cleanSubmissionData.profilePic || profilePic || '',
+                                            category: formData.category || 'Standard',
+                                            role: formData.playerType || 'All Rounder',
+                                            basePrice: Number(formData.basePrice) || auction?.basePrice || 0,
+                                            nationality: 'India',
+                                            mobile: formData.mobile || '',
+                                            gender: formData.gender || '',
+                                            dob: formData.dob || '',
+                                            jerseyName: formData.jerseyName || '',
+                                            jerseyNumber: formData.jerseyNumber || '',
+                                            jerseySize: formData.jerseySize || '',
+                                            speciality: formData.playerType || 'All Rounder',
+                                            stats: { matches: 0, runs: 0, wickets: 0 },
+                                            registrationId: registrationId
+                                        });
+                                    }
+                                } catch (poolErr) {
+                                    console.warn("Player pool addition warning:", poolErr);
+                                }
+                            }
+                        } catch {
+                            // Expected when unauthenticated player hits admin-only update rules;
+                            // serverSynced or Admin auto-reconcile handles Firestore update.
+                        }
+                    }
+
                     localStorage.removeItem(`pending_reg_${id}`);
                     setDraftNotice({ show: false, status: 'DISMISSED' });
                     setPaymentVerifiedInfo({
-                        paymentId: response.razorpay_payment_id || '',
+                        paymentId: response.razorpay_payment_id || verifiedServerData?.paymentId || '',
                         verifiedVia: 'CHECKOUT_CALLBACK',
-                        amount: finalFee,
+                        amount: verifiedServerData?.amount || finalFee,
                     });
+                    paymentSubmitLockRef.current = false;
                     setSuccess(true);
                     setSubmitting(false);
                 },
@@ -1895,6 +1966,7 @@ const PlayerRegistration: React.FC = () => {
                         } catch {
                             // non-blocking
                         }
+                        paymentSubmitLockRef.current = false;
                         setDraftNotice({
                             show: true,
                             status: 'DISMISSED',
@@ -1929,6 +2001,7 @@ const PlayerRegistration: React.FC = () => {
                 } catch {
                     // non-blocking
                 }
+                paymentSubmitLockRef.current = false;
                 setDraftNotice({
                     show: true,
                     status: 'FAILED',
@@ -1942,6 +2015,7 @@ const PlayerRegistration: React.FC = () => {
         } catch (e: any) {
             console.error("Razorpay initiation error:", e);
             alert(`Payment setup failed: ${e.message || 'Please try again or contact tournament organizer.'}`);
+            paymentSubmitLockRef.current = false;
             setSubmitting(false);
         }
     };

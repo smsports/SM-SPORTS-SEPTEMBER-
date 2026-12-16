@@ -34,7 +34,7 @@ import { RegistrationExportHub } from '../components/RegistrationExportHub';
 import { SummaryExportHub } from '../components/SummaryExportHub';
 import { downloadStyledRegistrationExcel, downloadMultiSheetStyledExcel, StyledExcelColumn, StyledExcelSheetSpec } from '../utils/styledExcelExport';
 import { RegistrationPopupsEditor } from '../components/RegistrationPopupsEditor';
-import { MediaImage, resolveMediaSrc } from '../components/MediaImage';
+import { MediaImage, resolveMediaSrc, preloadImagesForPdf, getPdfFittedImageStyle } from '../components/MediaImage';
 
 const DEFAULT_REG_CONFIG: RegistrationConfig = {
     isEnabled: false,
@@ -163,10 +163,13 @@ const AuctionManage: React.FC = () => {
     const [showWebhookSecret, setShowWebhookSecret] = useState(false);
     const [reconcilingId, setReconcilingId] = useState<string | null>(null);
     const [isBulkReconciling, setIsBulkReconciling] = useState(false);
+    const [isApprovingAllPaid, setIsApprovingAllPaid] = useState(false);
     const [webhookCopied, setWebhookCopied] = useState(false);
     const [regLinkSearch, setRegLinkSearch] = useState('');
     const [isSyncingPlayers, setIsSyncingPlayers] = useState(false);
     const autoSyncedPlayerKeysRef = useRef<Set<string>>(new Set());
+    const lastAutoReconcileKeyRef = useRef<string>('');
+    const autoApprovingIdsRef = useRef<Set<string>>(new Set());
 
     const normalizePhone10 = (val?: string | number | null) => {
         const digits = String(val || '').replace(/\D/g, '');
@@ -319,6 +322,76 @@ const AuctionManage: React.FC = () => {
         }
     };
 
+    useEffect(() => {
+        if (!id || !registrationsLoaded || activeTab !== 'REQUESTS') return;
+        const unpaidDraftRegs = registrations.filter(
+            (r) =>
+                r.paymentStatus !== 'PAID' &&
+                r.paymentStatus !== 'COMPLETED' &&
+                r.paymentStatus !== 'FREE' &&
+                r.paymentStatus !== 'ADMIN_EXEMPT' &&
+                (r.paymentStatus === 'PENDING_PAYMENT' || r.paymentStatus === 'FAILED' || r.isDraft)
+        );
+        if (unpaidDraftRegs.length === 0) return;
+
+        const key = `${id}:${unpaidDraftRegs.map((r) => r.id).sort().join(',')}`;
+        if (lastAutoReconcileKeyRef.current === key) return;
+        lastAutoReconcileKeyRef.current = key;
+
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch('/api/reconcile-payment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ auctionId: id })
+                });
+                if (!res.ok || !(res.headers.get('content-type') || '').includes('application/json')) return;
+                const data = await res.json();
+                if (cancelled || !data?.reconciledCount || !Array.isArray(data.reconciledItems)) return;
+
+                let syncedCount = 0;
+                for (const item of data.reconciledItems) {
+                    if (cancelled) break;
+                    try {
+                        const shouldApprove = Boolean(regConfig?.autoApprove);
+                        await db.collection('auctions').doc(id).collection('registrations').doc(item.registrationId).update({
+                            paymentStatus: 'PAID',
+                            isDraft: false,
+                            ...(shouldApprove ? { status: 'APPROVED' } : {}),
+                            razorpayPaymentId: item.paymentId,
+                            razorpayOrderId: item.orderId,
+                            amountPaid: item.amount,
+                            finalFeePaid: item.amount,
+                            paymentMethod: item.method || 'RAZORPAY',
+                            paymentVerifiedAt: Date.now(),
+                            paymentVerifiedVia: 'AUTO_RECONCILE',
+                            lastPaymentError: ''
+                        });
+                        if (shouldApprove) {
+                            const regObj = registrations.find((r) => r.id === item.registrationId);
+                            if (regObj) {
+                                await handleApproveAndAdd({ ...regObj, paymentStatus: 'PAID', isDraft: false, status: 'APPROVED' });
+                            }
+                        }
+                        syncedCount += 1;
+                    } catch (syncErr: any) {
+                        console.warn('Auto reconcile sync note:', syncErr?.message);
+                    }
+                }
+                if (syncedCount > 0 && !cancelled) {
+                    showNotification(`Detected ${syncedCount} completed Razorpay payment(s) and updated to Payment Received!`, 'success');
+                }
+            } catch {
+                // Silent background check; manual Reconcile remains available
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [id, registrationsLoaded, activeTab, registrations, regConfig?.autoApprove]);
+
     const copyWebhookUrl = () => {
         const url = 'https://www.smsportslive.in/api/razorpay-webhook';
         navigator.clipboard.writeText(url);
@@ -344,7 +417,7 @@ const AuctionManage: React.FC = () => {
     
     // PDF Export States
     const [pdfTheme, setPdfTheme] = useState<'NORMAL' | 'ADVAYA'>('NORMAL');
-    const [selectedFields, setSelectedFields] = useState<string[]>(['playerNumber', 'name', 'fullName', 'mobile', 'category', 'role', 'soldPrice', 'soldTo', 'jerseyName', 'jerseyNumber', 'jerseySize']);
+    const [selectedFields, setSelectedFields] = useState<string[]>(['playerNumber', 'name', 'fullName', 'profilePic', 'mobile', 'category', 'role', 'soldPrice', 'soldTo', 'jerseyName', 'jerseyNumber', 'jerseySize']);
     const [viewSummary, setViewSummary] = useState(false);
     const [showPosterModal, setShowPosterModal] = useState(false);
     const [showPdfModal, setShowPdfModal] = useState(false);
@@ -361,8 +434,10 @@ const AuctionManage: React.FC = () => {
     const [systemBranding, setSystemBranding] = useState({ logo: '', tagline: 'Your streaming partner' });
 
     const filteredRegistrations = registrations.filter(reg => {
-        const matchesSearch = reg.fullName.toLowerCase().includes(regSearchQuery.toLowerCase()) || 
-                             reg.mobile.includes(regSearchQuery);
+        const nameLower = String(reg.fullName || '').toLowerCase();
+        const mobileStr = String(reg.mobile || '');
+        const queryLower = regSearchQuery.toLowerCase();
+        const matchesSearch = !queryLower || nameLower.includes(queryLower) || mobileStr.includes(regSearchQuery);
         const matchesStatus = regStatusFilter === 'ALL' || reg.status === regStatusFilter;
         return matchesSearch && matchesStatus;
     });
@@ -686,30 +761,33 @@ const AuctionManage: React.FC = () => {
                 if (data.slabs) setSlabs(data.slabs);
             }
             setLoading(false);
+        }, (err) => {
+            console.error("Auction manage listener error:", err);
+            setLoading(false);
         });
 
         const unsubTeams = db.collection('auctions').doc(id).collection('teams').onSnapshot(s => {
             setTeams(s.docs.map(d => ({id: d.id, ...d.data()}) as Team));
             setTeamsLoaded(true);
-        });
+        }, () => setTeamsLoaded(true));
         const unsubPlayers = db.collection('auctions').doc(id).collection('players').onSnapshot(s => {
             setPlayers(s.docs.map(d => ({id: d.id, ...d.data()}) as Player));
             setPlayersLoaded(true);
-        });
+        }, () => setPlayersLoaded(true));
         const unsubCats = db.collection('auctions').doc(id).collection('categories').onSnapshot(s => {
             setCategories(s.docs.map(d => ({id: d.id, ...d.data()}) as AuctionCategory));
             setCategoriesLoaded(true);
-        });
+        }, () => setCategoriesLoaded(true));
         const unsubRoles = db.collection('auctions').doc(id).collection('roles').onSnapshot(s => {
             setRoles(s.docs.map(d => ({id: d.id, ...d.data()}) as PlayerRole));
             setRolesLoaded(true);
-        });
+        }, () => setRolesLoaded(true));
         const unsubSponsors = db.collection('auctions').doc(id).collection('sponsors').onSnapshot(s => {
             setSponsors(s.docs.map(d => ({id: d.id, ...d.data()}) as Sponsor));
             setSponsorsLoaded(true);
-        });
+        }, () => setSponsorsLoaded(true));
         const unsubRegs = db.collection('auctions').doc(id).collection('registrations').onSnapshot(s => {
-            setRegistrations(s.docs.map(d => {
+            const list = s.docs.map(d => {
                 const raw: any = d.data() || {};
                 const resolvedProfile = raw.profilePic || raw.photoUrl || raw.photo || '';
                 const resolvedPayment = raw.paymentScreenshot || raw.paymentScreenshotUrl || '';
@@ -720,21 +798,26 @@ const AuctionManage: React.FC = () => {
                     photoUrl: raw.photoUrl || resolvedProfile,
                     paymentScreenshot: resolvedPayment,
                 } as RegisteredPlayer;
-            }));
+            });
+            list.sort((a: any, b: any) => (b.submittedAt || b.draftUpdatedAt || 0) - (a.submittedAt || a.draftUpdatedAt || 0));
+            setRegistrations(list);
+            setRegistrationsLoaded(true);
+        }, (err) => {
+            console.error("Registrations listener error:", err);
             setRegistrationsLoaded(true);
         });
         const unsubWaitlist = db.collection('auctions').doc(id).collection('waitlist').onSnapshot(s => {
             setWaitlist(s.docs.map(d => ({id: d.id, ...d.data()})));
             setWaitlistLoaded(true);
-        });
+        }, () => setWaitlistLoaded(true));
         const unsubCodes = db.collection('auctions').doc(id).collection('captainCodes').onSnapshot(s => {
             setCaptainCodes(s.docs.map(d => ({id: d.id, ...d.data()}) as CaptainCode));
             setCaptainCodesLoaded(true);
-        });
+        }, () => setCaptainCodesLoaded(true));
         const unsubRegCodes = db.collection('auctions').doc(id).collection('registrationCodes').onSnapshot(s => {
             setRegistrationCodes(s.docs.map(d => ({id: d.id, ...d.data()}) as RegistrationCode));
             setRegistrationCodesLoaded(true);
-        });
+        }, () => setRegistrationCodesLoaded(true));
 
         const unsubBranding = db.collection('appConfig').doc('globalSettings').onSnapshot(doc => {
             if (doc.exists) {
@@ -744,7 +827,7 @@ const AuctionManage: React.FC = () => {
                     tagline: data?.systemTagline || 'Your streaming partner'
                 });
             }
-        });
+        }, () => {});
 
         return () => {
             unsubAuction(); unsubTeams(); unsubPlayers(); unsubCats(); unsubRoles(); unsubSponsors(); unsubRegs(); unsubWaitlist(); unsubCodes(); unsubRegCodes(); unsubBranding();
@@ -943,13 +1026,125 @@ const AuctionManage: React.FC = () => {
         } catch (e: any) { showNotification("Failed: " + e.message, "error"); }
     };
 
+    const approvePaidRegistrationList = async (targetRegs: RegisteredPlayer[], opts?: { silent?: boolean }) => {
+        if (!id || targetRegs.length === 0) return 0;
+        let approvedCount = 0;
+        const addedNames = new Set(players.map((p) => String(p.name || '').trim().toLowerCase()).filter(Boolean));
+        const addedPhones = new Set(players.map((p) => normalizePhone10(p.mobile)).filter((d) => d.length >= 7));
+        const addedRegIds = new Set(players.map((p) => String(p.registrationId || '')).filter(Boolean));
+
+        for (const reg of targetRegs) {
+            try {
+                await db.collection('auctions').doc(id).collection('registrations').doc(reg.id).update({
+                    status: 'APPROVED',
+                    isDraft: false
+                });
+
+                const normPhone = normalizePhone10(reg.mobile);
+                const alreadyExists =
+                    addedRegIds.has(reg.id) ||
+                    (normPhone.length >= 7 && addedPhones.has(normPhone));
+
+                if (!alreadyExists) {
+                    const customFieldValues: Record<string, any> = {};
+                    (regConfig.customFields || []).forEach((cf) => {
+                        if ((reg as any)[cf.id] !== undefined && (reg as any)[cf.id] !== null) {
+                            customFieldValues[cf.id] = (reg as any)[cf.id];
+                        }
+                    });
+
+                    const newPlayer: Partial<Player> = {
+                        name: reg.fullName,
+                        photoUrl: reg.profilePic,
+                        category: (reg as any).category || 'Standard',
+                        role: reg.playerType,
+                        basePrice: auction?.basePrice || 0,
+                        nationality: 'India',
+                        speciality: reg.playerType,
+                        registrationId: reg.id,
+                        mobile: reg.mobile || '',
+                        dob: reg.dob || '',
+                        gender: reg.gender || '',
+                        ...(reg.playerNumber !== undefined && reg.playerNumber !== null && reg.playerNumber !== '' ? { playerNumber: reg.playerNumber } : {}),
+                        jerseyName: (reg as any).jerseyName || '',
+                        jerseyNumber: (reg as any).jerseyNumber ?? '',
+                        jerseySize: (reg as any).jerseySize || '',
+                        ...customFieldValues,
+                        stats: { matches: 0, runs: 0, wickets: 0 }
+                    };
+
+                    await db.collection('auctions').doc(id).collection('players').add(newPlayer);
+                    if (normPhone.length >= 7) addedPhones.add(normPhone);
+                    addedRegIds.add(reg.id);
+                }
+                approvedCount += 1;
+            } catch (err: any) {
+                console.warn(`Batch approve note for ${reg.fullName}:`, err?.message);
+            }
+        }
+
+        if (!opts?.silent && approvedCount > 0) {
+            showNotification(`Approved ${approvedCount} payment-received player(s) and added them to the Player Pool!`, "success");
+        }
+        return approvedCount;
+    };
+
+    const handleApproveAllPaid = async () => {
+        if (!id) return;
+        const paidPending = registrations.filter(
+            (r) => r.status === 'PENDING' && (r.paymentStatus === 'PAID' || r.paymentStatus === 'COMPLETED')
+        );
+        if (paidPending.length === 0) {
+            showNotification("No pending payment-received registrations to approve.", "success");
+            return;
+        }
+        setIsApprovingAllPaid(true);
+        try {
+            await approvePaidRegistrationList(paidPending);
+        } finally {
+            setIsApprovingAllPaid(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!id || !registrationsLoaded || !regConfig?.autoApprove) return;
+        const pendingPaid = registrations.filter(
+            (r) =>
+                r.status === 'PENDING' &&
+                (r.paymentStatus === 'PAID' || r.paymentStatus === 'COMPLETED') &&
+                !autoApprovingIdsRef.current.has(r.id)
+        );
+        if (pendingPaid.length === 0) return;
+
+        pendingPaid.forEach((r) => autoApprovingIdsRef.current.add(r.id));
+        approvePaidRegistrationList(pendingPaid, { silent: false }).catch(() => {
+            pendingPaid.forEach((r) => autoApprovingIdsRef.current.delete(r.id));
+        });
+    }, [id, registrationsLoaded, regConfig?.autoApprove, registrations]);
+
     const handleToggleAutoApprove = async (checked: boolean) => {
         if (!id) return;
         try {
             const updatedConfig = { ...regConfig, autoApprove: checked };
             setRegConfig(updatedConfig);
             await safeSaveAuctionDocument(id, { registrationConfig: updatedConfig }, db);
-            showNotification(checked ? "Auto Approval Enabled!" : "Auto Approval Disabled!", "success");
+            if (checked) {
+                const paidPending = registrations.filter(
+                    (r) => r.status === 'PENDING' && (r.paymentStatus === 'PAID' || r.paymentStatus === 'COMPLETED')
+                );
+                if (paidPending.length > 0) {
+                    setIsApprovingAllPaid(true);
+                    try {
+                        paidPending.forEach((r) => autoApprovingIdsRef.current.add(r.id));
+                        const count = await approvePaidRegistrationList(paidPending, { silent: true });
+                        showNotification(`Auto Approval Enabled! Approved ${count} payment-received player(s) to the pool.`, "success");
+                    } finally {
+                        setIsApprovingAllPaid(false);
+                    }
+                    return;
+                }
+            }
+            showNotification(checked ? "Auto Approval Enabled for all payment-received players!" : "Auto Approval Disabled!", "success");
         } catch (err: any) {
             showNotification("Failed to update auto approval: " + err.message, "error");
         }
@@ -968,11 +1163,10 @@ const AuctionManage: React.FC = () => {
             // 1. Update registration status and clear Draft state
             await db.collection('auctions').doc(id).collection('registrations').doc(reg.id).update({ status: 'APPROVED', isDraft: false });
             
-            // Check if already in pool (by registrationId, phone, or name)
+            // Check if already in pool (by registrationId or normalized phone)
             const existing = players.find(p =>
                 p.registrationId === reg.id ||
-                (normalizePhone10(p.mobile).length >= 7 && normalizePhone10(p.mobile) === normalizePhone10(reg.mobile)) ||
-                p.name === reg.fullName
+                (normalizePhone10(p.mobile).length >= 7 && normalizePhone10(p.mobile) === normalizePhone10(reg.mobile))
             );
             if (existing) {
                 const backfill: Record<string, any> = {};
@@ -1743,34 +1937,46 @@ const AuctionManage: React.FC = () => {
         }
         setIsGeneratingPDF(true);
         isPdfCancelled.current = false;
-        setPdfProgress(0);
+        setPdfProgress(2);
+        await new Promise(r => setTimeout(r, 0));
 
         const doc = new jsPDF('p', 'mm', 'a4');
 
-        // Fetch category mapping if categorized export is enabled
+        // Fetch category mapping if categorized export is enabled (bounded by 5s timeout so slow Firestore cannot stall at 2%)
         let playerCategoryMap: { [playerId: string]: string } = {};
         if (exportCategorizedPDF) {
             try {
-                // Get Categories for names
-                const catsSnap = await db.collection('auctions').doc(id).collection('categories').get();
-                const catNames: { [id: string]: string } = {};
-                catsSnap.docs.forEach(d => {
-                    catNames[d.id] = d.data().name;
-                });
+                const withFetchTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> =>
+                    Promise.race([p, new Promise<null>(resolve => setTimeout(() => resolve(null), ms))]);
 
-                // Get Mapping from Boards
-                const draftsSnap = await db.collection('auctions').doc(id).collection('arrangementDrafts').get();
-                draftsSnap.docs.forEach(doc => {
-                    if (doc.id === 'SETTINGS') return;
-                    const data = doc.data();
-                    const slots = data.slots || {};
-                    const categoryName = catNames[doc.id] || 'Other';
-                    Object.values(slots).forEach((slot: any) => {
-                        if (slot.playerId) {
-                            playerCategoryMap[String(slot.playerId)] = categoryName;
-                        }
-                    });
+                const [catsSnap, draftsSnap] = await Promise.all([
+                    withFetchTimeout(db.collection('auctions').doc(id).collection('categories').get(), 5000),
+                    withFetchTimeout(db.collection('auctions').doc(id).collection('arrangementDrafts').get(), 5000),
+                ]);
+
+                const catNames: { [id: string]: string } = {};
+                categories.forEach(c => {
+                    catNames[c.id] = c.name;
                 });
+                if (catsSnap) {
+                    catsSnap.docs.forEach(d => {
+                        catNames[d.id] = d.data().name;
+                    });
+                }
+
+                if (draftsSnap) {
+                    draftsSnap.docs.forEach(doc => {
+                        if (doc.id === 'SETTINGS') return;
+                        const data = doc.data();
+                        const slots = data.slots || {};
+                        const categoryName = catNames[doc.id] || 'Other';
+                        Object.values(slots).forEach((slot: any) => {
+                            if (slot.playerId) {
+                                playerCategoryMap[String(slot.playerId)] = categoryName;
+                            }
+                        });
+                    });
+                }
             } catch (e) {
                 console.error("Failed to map categories for PDF:", e);
             }
@@ -1865,22 +2071,59 @@ const AuctionManage: React.FC = () => {
             }
 
             const totalPages = pagesToRender.length;
-            const resolvedSysLogo = systemBranding.logo ? await resolveMediaSrc(systemBranding.logo) : '';
-            const resolvedAuctionLogo = auction?.logoUrl ? await resolveMediaSrc(auction.logoUrl) : '';
+            const showPhotoCol = selectedFields.includes('profilePic');
+            const urlsToPreload: string[] = [];
+            if (systemBranding.logo) urlsToPreload.push(systemBranding.logo);
+            if (auction?.logoUrl) urlsToPreload.push(auction.logoUrl);
+            if (showPhotoCol) {
+                for (const reg of sortedRegistrations) {
+                    if (reg.profilePic) urlsToPreload.push(reg.profilePic);
+                }
+            }
+
+            const preloadedMap = urlsToPreload.length > 0
+                ? await preloadImagesForPdf(urlsToPreload, {
+                    maxDim: playersPerPage === 1 ? 520 : 360,
+                    concurrency: 6,
+                    isCancelled: () => Boolean(isPdfCancelled.current),
+                    onProgress: (done, total) => {
+                        setPdfProgress(Math.min(35, 2 + Math.round((done / Math.max(1, total)) * 33)));
+                    },
+                })
+                : new Map<string, string>();
+            setPdfProgress(35);
+
+            if (isPdfCancelled.current) {
+                throw new Error("PDF_CANCELLED");
+            }
+
+            const resolvedSysLogo = systemBranding.logo
+                ? preloadedMap.get(systemBranding.logo) || ''
+                : '';
+            const resolvedAuctionLogo = auction?.logoUrl
+                ? preloadedMap.get(auction.logoUrl) || ''
+                : '';
             
             for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
                 if (isPdfCancelled.current) {
                     throw new Error("PDF_CANCELLED");
                 }
-                setPdfProgress(Math.round(((pageIndex + 1) / totalPages) * 100));
+                const startPct = 35 + Math.round((pageIndex / Math.max(1, totalPages)) * 64);
+                setPdfProgress(Math.min(99, startPct));
+                if (pageIndex === 0) {
+                    await new Promise(r => setTimeout(r, 0));
+                }
                 
                 const { players: rawPageRegs, globalStartIndex } = pagesToRender[pageIndex];
-                const pageRegs = await Promise.all(
-                    rawPageRegs.map(async (r) => ({
+                const pageRegs = showPhotoCol
+                    ? rawPageRegs.map((r) => ({
                         ...r,
-                        profilePic: r.profilePic ? await resolveMediaSrc(r.profilePic) : r.profilePic,
+                        profilePic: r.profilePic
+                            ? preloadedMap.get(r.profilePic) ||
+                              (r.profilePic.startsWith('data:') || r.profilePic.startsWith('blob:') ? r.profilePic : '')
+                            : r.profilePic,
                     }))
-                );
+                    : rawPageRegs;
 
                 // Determine grid columns based on playersPerPage
                 let gridCols = 1;
@@ -1919,7 +2162,7 @@ const AuctionManage: React.FC = () => {
                         <!-- Header -->
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; padding: 0 0 3mm 0; margin-bottom: 4mm; position: relative; z-index: 10; height: 25mm; flex-shrink: 0; box-sizing: border-box;">
                             <div style="display: flex; align-items: center; gap: 5mm;">
-                                ${resolvedSysLogo ? `<img src="${resolvedSysLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain; border-radius: 2mm;" />` : ''}
+                                ${resolvedSysLogo ? `<div style="height: 18mm; width: 18mm; border-radius: 2mm; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><img src="${resolvedSysLogo}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(resolvedSysLogo, 18, 18)}" /></div>` : ''}
                                 <div style="display: flex; flex-direction: column; justify-content: center;">
                                     <h1 style="margin: 0; font-size: 22pt; font-weight: 900; text-transform: uppercase; letter-spacing: -0.5px; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">SM SPORTS</h1>
                                     <p style="margin: 1mm 0 0 0; font-size: 10pt; font-weight: 700; opacity: 0.9; text-transform: uppercase; letter-spacing: 1.5px;">${systemBranding.tagline}</p>
@@ -1930,7 +2173,7 @@ const AuctionManage: React.FC = () => {
                                     <h2 style="margin: 0; font-size: 15pt; font-weight: 900; text-transform: uppercase; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">${auction?.title || 'Tournament'}</h2>
                                     <p style="margin: 1mm 0 0 0; font-size: 9pt; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px;">Official Player List</p>
                                 </div>
-                                ${resolvedAuctionLogo ? `<img src="${resolvedAuctionLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain;" />` : ''}
+                                ${resolvedAuctionLogo ? `<div style="height: 18mm; width: 18mm; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><img src="${resolvedAuctionLogo}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(resolvedAuctionLogo, 18, 18)}" /></div>` : ''}
                             </div>
                         </div>
 
@@ -1985,7 +2228,7 @@ const AuctionManage: React.FC = () => {
                                         ${selectedFields.includes('profilePic') ? `
                                             <div style="width: 10mm; height: 10mm; border-radius: 1mm; overflow: hidden; flex-shrink: 0; background: #e2e8f0; display: flex; align-items: center; justify-content: center;">
                                                 ${reg.profilePic ? `
-                                                    <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="width: 100%; height: 100%; object-fit: cover;" />
+                                                    <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(reg.profilePic, 10, 10)}" />
                                                 ` : `
                                                     <span style="font-size: 6pt; font-weight: bold; color: #94a3b8; font-family: sans-serif;">${reg.fullName ? reg.fullName.charAt(0).toUpperCase() : '?'}</span>
                                                 `}
@@ -2032,15 +2275,19 @@ const AuctionManage: React.FC = () => {
                                             </div>
                                         ` : ''}
                                         <div style="display: flex; gap: ${isSingle ? '12mm' : '4mm'}; align-items: start;">
-                                            ${selectedFields.includes('profilePic') ? `
-                                                <div style="width: ${isSingle ? '68mm' : isDense ? '18mm' : '30mm'}; height: ${isSingle ? '80mm' : isDense ? '22mm' : '38mm'}; border-radius: ${isSingle ? '8mm' : '2.5mm'}; overflow: hidden; border: ${isSingle ? '6px' : '2px'} solid ${pdfTheme === 'ADVAYA' ? '#fbbf2444' : '#f1f5f9'}; flex-shrink: 0; background: ${pdfTheme === 'ADVAYA' ? '#1e293b' : '#f1f5f9'}; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                                            ${selectedFields.includes('profilePic') ? (() => {
+                                                const boxW = isSingle ? 68 : isDense ? 18 : 30;
+                                                const boxH = isSingle ? 80 : isDense ? 22 : 38;
+                                                return `
+                                                <div style="width: ${boxW}mm; height: ${boxH}mm; border-radius: ${isSingle ? '8mm' : '2.5mm'}; overflow: hidden; border: ${isSingle ? '6px' : '2px'} solid ${pdfTheme === 'ADVAYA' ? '#fbbf2444' : '#e2e8f0'}; flex-shrink: 0; background: ${pdfTheme === 'ADVAYA' ? '#1e293b' : '#f1f5f9'}; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
                                                     ${reg.profilePic ? `
-                                                        <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="width: 100%; height: 100%; object-fit: cover;" />
+                                                        <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(reg.profilePic, boxW, boxH)}" />
                                                     ` : `
                                                         <span style="font-size: ${isSingle ? '48pt' : '18pt'}; font-weight: 900; color: #94a3b8; font-family: sans-serif;">${reg.fullName ? reg.fullName.charAt(0).toUpperCase() : '?'}</span>
                                                     `}
                                                 </div>
-                                            ` : ''}
+                                            `;
+                                            })() : ''}
                                             <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
                                                 ${selectedFields.includes('fullName') ? `
                                                     <h3 style="margin: 0 0 1.5mm 0; font-size: ${isSingle ? '32pt' : isDense ? '8.5pt' : '11.5pt'}; font-weight: 900; text-transform: uppercase; line-height: 1.25; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#0f172a'}; word-wrap: break-word; overflow-wrap: break-word; word-break: normal; letter-spacing: -0.2px;">
@@ -2120,14 +2367,23 @@ const AuctionManage: React.FC = () => {
                 `;
 
                 const canvas = await html2canvas(pdfContainer.querySelector('#pdf-page') as HTMLElement, {
-                    scale: 2,
+                    scale: 1.5,
                     useCORS: true,
-                    backgroundColor: pdfTheme === 'ADVAYA' ? '#0a0a0a' : '#ffffff'
+                    logging: false,
+                    imageTimeout: 2500,
+                    backgroundColor: pdfTheme === 'ADVAYA' ? '#0a0a0a' : '#ffffff',
+                    ignoreElements: (el) =>
+                        (el.parentElement === document.body && el !== pdfContainer) ||
+                        el.tagName === 'STYLE' ||
+                        (el.tagName === 'LINK' && (el as HTMLLinkElement).rel === 'stylesheet')
                 });
 
-                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                const imgData = canvas.toDataURL('image/jpeg', 0.85);
                 if (pageIndex > 0) doc.addPage();
-                doc.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+                doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+                const donePct = 35 + Math.round(((pageIndex + 1) / Math.max(1, totalPages)) * 65);
+                setPdfProgress(Math.min(100, donePct));
+                await new Promise(r => setTimeout(r, 0));
             }
 
             const filename = onlySelected 
@@ -3364,16 +3620,29 @@ const AuctionManage: React.FC = () => {
                                                             </button>
                                                         </td>
                                                         <td className="px-4 py-4">
+                                                        {(() => {
+                                                            const rowReg = findPlayerRegistration(p, registrations);
+                                                            const effectivePhoto = p.photoUrl || rowReg?.profilePic || '';
+                                                            return (
                                                         <div className="flex items-center gap-3">
                                                             <div 
-                                                                className={`w-10 h-10 rounded-xl overflow-hidden shadow-sm cursor-pointer transition-all border ${isDark ? 'bg-zinc-950 border-zinc-800 hover:border-accent' : 'bg-gray-100 border-gray-200 hover:border-blue-400'}`}
-                                                                onClick={() => p.photoUrl && setOverlayImage({ url: p.photoUrl, title: p.name, type: 'PLAYER', id: String(p.id), field: 'photoUrl' })}
+                                                                className={`w-10 h-10 rounded-xl overflow-hidden shadow-sm cursor-pointer transition-all border flex items-center justify-center ${isDark ? 'bg-zinc-950 border-zinc-800 hover:border-accent' : 'bg-gray-100 border-gray-200 hover:border-blue-400'}`}
+                                                                onClick={() => effectivePhoto && setOverlayImage({ url: effectivePhoto, title: p.name, type: 'PLAYER', id: String(p.id), field: 'photoUrl' })}
                                                             >
-                                                                {p.photoUrl ? <MediaImage src={p.photoUrl} className="w-full h-full object-cover" referrerPolicy="no-referrer" /> : <User className={`w-5 h-5 m-2.5 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>}
+                                                                {effectivePhoto ? (
+                                                                    <MediaImage
+                                                                        src={effectivePhoto}
+                                                                        fallbackSrc={p.photoUrl && rowReg?.profilePic && rowReg.profilePic !== p.photoUrl ? rowReg.profilePic : undefined}
+                                                                        fallbackElement={<User className={`w-5 h-5 ${isDark ? 'text-zinc-600' : 'text-gray-400'}`}/>}
+                                                                        className="w-full h-full object-cover"
+                                                                        referrerPolicy="no-referrer"
+                                                                    />
+                                                                ) : (
+                                                                    <User className={`w-5 h-5 ${isDark ? 'text-zinc-700' : 'text-gray-300'}`}/>
+                                                                )}
                                                             </div>
                                                             <div>
                                                                 {(() => {
-                                                                    const rowReg = findPlayerRegistration(p, registrations);
                                                                     const rowPhone = getPlayerFieldValue(p, rowReg, 'mobile', '');
                                                                     const rowJerseyName = getPlayerFieldValue(p, rowReg, 'jerseyName', '');
                                                                     const rowJerseyNo = getPlayerFieldValue(p, rowReg, 'jerseyNumber', '');
@@ -3405,6 +3674,8 @@ const AuctionManage: React.FC = () => {
                                                                 })()}
                                                             </div>
                                                         </div>
+                                                            );
+                                                        })()}
                                                     </td>
                                                     <td className="px-6 py-4">
                                                         {/* In-place Category Dropdown without popups */}
@@ -4684,28 +4955,48 @@ const AuctionManage: React.FC = () => {
                         </div>
 
                         {/* Auto Approval Control Card */}
-                        <div className="bg-white p-5 rounded-[2rem] border-2 border-gray-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 px-6">
-                            <div className="flex items-center gap-4">
-                                <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl">
-                                    <Zap className="w-5 h-5 animate-pulse text-blue-600" />
+                        {(() => {
+                            const paidPendingCount = registrations.filter(
+                                (r) => r.status === 'PENDING' && (r.paymentStatus === 'PAID' || r.paymentStatus === 'COMPLETED')
+                            ).length;
+                            return (
+                                <div className="bg-white p-5 rounded-[2rem] border-2 border-gray-100 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4 px-6">
+                                    <div className="flex items-center gap-4">
+                                        <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl shrink-0">
+                                            <Zap className="w-5 h-5 text-blue-600" />
+                                        </div>
+                                        <div className="text-center sm:text-left">
+                                            <h3 className="text-xs font-black uppercase text-gray-800 tracking-wider">Auto Approve All Payment-Received Players</h3>
+                                            <p className="text-[10px] font-bold text-gray-500 mt-1 leading-normal">
+                                                When enabled, every player whose payment is received (existing &amp; incoming) is automatically approved to the Player Pool. Unpaid Drafts stay in Pending.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
+                                        {paidPendingCount > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={handleApproveAllPaid}
+                                                disabled={isApprovingAllPaid}
+                                                className="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white shadow-sm flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap"
+                                            >
+                                                {isApprovingAllPaid ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserCheck className="w-3.5 h-3.5" />}
+                                                <span>{isApprovingAllPaid ? 'Approving...' : `Approve All Paid (${paidPendingCount})`}</span>
+                                            </button>
+                                        )}
+                                        <label className="relative inline-flex items-center cursor-pointer select-none">
+                                            <input 
+                                                type="checkbox" 
+                                                className="sr-only peer"
+                                                checked={regConfig?.autoApprove || false}
+                                                onChange={e => handleToggleAutoApprove(e.target.checked)}
+                                            />
+                                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                        </label>
+                                    </div>
                                 </div>
-                                <div className="text-center sm:text-left">
-                                    <h3 className="text-xs font-black uppercase text-gray-800 tracking-wider">Auto Approve New Registrations</h3>
-                                    <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mt-1 leading-normal">
-                                        If enabled, future players will automatically approve and immediately move to the player pool upon signing up.
-                                    </p>
-                                </div>
-                            </div>
-                            <label className="relative inline-flex items-center cursor-pointer select-none">
-                                <input 
-                                    type="checkbox" 
-                                    className="sr-only peer"
-                                    checked={regConfig?.autoApprove || false}
-                                    onChange={e => handleToggleAutoApprove(e.target.checked)}
-                                />
-                                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                            </label>
-                        </div>
+                            );
+                        })()}
 
                         {/* Registration Export Hub (Styled Excel with SL No., Yellow Bold Header & Borders + A4 PDF) */}
                         <RegistrationExportHub
@@ -4757,6 +5048,23 @@ const AuctionManage: React.FC = () => {
                                  )}
                              </div>
                              <div className="flex flex-wrap items-center gap-2">
+                                 {(() => {
+                                     const paidPendingCount = registrations.filter(
+                                         (r) => r.status === 'PENDING' && (r.paymentStatus === 'PAID' || r.paymentStatus === 'COMPLETED')
+                                     ).length;
+                                     if (paidPendingCount === 0) return null;
+                                     return (
+                                         <button
+                                             onClick={handleApproveAllPaid}
+                                             disabled={isApprovingAllPaid}
+                                             className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider flex items-center gap-2 shadow-md shadow-indigo-500/20 transition-all hover:scale-105 active:scale-95 w-fit"
+                                             title="Approve all pending registrations whose payment is received and add them to the player pool"
+                                         >
+                                             <UserCheck className="w-4 h-4" />
+                                             {isApprovingAllPaid ? 'Approving Paid...' : `Approve All Paid (${paidPendingCount})`}
+                                         </button>
+                                     );
+                                 })()}
                                  <button 
                                      onClick={handleBulkReconcile}
                                      disabled={isBulkReconciling}
@@ -4817,7 +5125,13 @@ const AuctionManage: React.FC = () => {
                                                  onClick={() => setOverlayImage({ url: reg.profilePic, title: reg.fullName, type: 'REGISTRATION', id: reg.id, field: 'profilePic' })}
                                             >
                                                 {reg.profilePic ? (
-                                                    <MediaImage src={reg.profilePic} className="w-full h-full object-cover" alt={reg.fullName} referrerPolicy="no-referrer" />
+                                                    <MediaImage
+                                                        src={reg.profilePic}
+                                                        fallbackElement={<User className="w-8 h-8 text-gray-300" />}
+                                                        className="w-full h-full object-cover"
+                                                        alt={reg.fullName}
+                                                        referrerPolicy="no-referrer"
+                                                    />
                                                 ) : (
                                                     <User className="w-8 h-8 text-gray-300" />
                                                 )}
@@ -6420,7 +6734,12 @@ const AuctionManage: React.FC = () => {
                                                 <div className="flex items-center gap-2.5 min-w-0">
                                                     <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-100 dark:bg-zinc-800 border border-amber-400 shrink-0 flex items-center justify-center">
                                                         {editItem.captainPhoto ? (
-                                                            <MediaImage src={editItem.captainPhoto} alt={editItem.captainName} className="w-full h-full object-cover" />
+                                                            <MediaImage
+                                                                src={editItem.captainPhoto}
+                                                                alt={editItem.captainName}
+                                                                className="w-full h-full object-cover"
+                                                                fallbackElement={<span className="font-black text-amber-500 text-xs">{(editItem.captainName[0] || 'C').toUpperCase()}</span>}
+                                                            />
                                                         ) : (
                                                             <span className="font-black text-amber-500 text-xs">{(editItem.captainName[0] || 'C').toUpperCase()}</span>
                                                         )}
@@ -6504,7 +6823,16 @@ const AuctionManage: React.FC = () => {
                                                                     <div className="flex items-center gap-2 min-w-0">
                                                                         <div className="w-6 h-6 rounded-full overflow-hidden bg-gray-100 shrink-0 border border-gray-200">
                                                                             {p.photoUrl ? (
-                                                                                <MediaImage src={p.photoUrl} alt={p.name} className="w-full h-full object-cover" />
+                                                                                <MediaImage
+                                                                                    src={p.photoUrl}
+                                                                                    alt={p.name}
+                                                                                    className="w-full h-full object-cover"
+                                                                                    fallbackElement={
+                                                                                        <span className="w-full h-full flex items-center justify-center text-[9px] font-bold text-gray-400">
+                                                                                            {p.name[0]?.toUpperCase()}
+                                                                                        </span>
+                                                                                    }
+                                                                                />
                                                                             ) : (
                                                                                 <span className="w-full h-full flex items-center justify-center text-[9px] font-bold text-gray-400">
                                                                                     {p.name[0]?.toUpperCase()}
@@ -6975,7 +7303,13 @@ const AuctionManage: React.FC = () => {
                                          onClick={() => setOverlayImage({ url: selectedReg.profilePic, title: selectedReg.fullName, type: 'REGISTRATION', id: selectedReg.id, field: 'profilePic' })}
                                     >
                                         {selectedReg.profilePic ? (
-                                            <MediaImage src={selectedReg.profilePic} className="w-full h-full object-cover" alt="Profile" referrerPolicy="no-referrer" />
+                                            <MediaImage
+                                                src={selectedReg.profilePic}
+                                                className="w-full h-full object-cover"
+                                                alt="Profile"
+                                                referrerPolicy="no-referrer"
+                                                fallbackElement={<User className="w-20 h-20 text-gray-300" />}
+                                            />
                                         ) : (
                                             <User className="w-20 h-20 text-gray-300" />
                                         )}
@@ -7269,9 +7603,17 @@ const AuctionManage: React.FC = () => {
                         {overlayImage.url ? (
                             <MediaImage 
                                 src={overlayImage.url} 
+                                highRes
                                 className="max-w-full max-h-full object-contain shadow-2xl rounded-lg"
                                 alt="Preview"
                                 referrerPolicy="no-referrer"
+                                fallbackElement={
+                                    <div className="flex flex-col items-center gap-3 text-white/40 px-6 text-center">
+                                        <UserX className="w-20 h-20" />
+                                        <p className="font-black uppercase tracking-widest text-sm text-white/70">Photo Temporarily Unavailable</p>
+                                        <p className="text-xs text-white/50 max-w-sm">This photo could not be fetched right now. Please try again shortly or replace it using Edit Image.</p>
+                                    </div>
+                                }
                             />
                         ) : (
                             <div className="flex flex-col items-center gap-4 text-white/20">

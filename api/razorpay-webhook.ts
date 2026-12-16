@@ -1,4 +1,4 @@
-import { handleWebhookGet, handleWebhookPost } from '../lib/razorpayBackend';
+import { handleWebhookGet, handleWebhookPost } from '../lib/razorpayBackend.ts';
 
 export const config = {
     api: {

@@ -150,8 +150,27 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 } else {
                     const SUPER_ADMIN_EMAILS = ['info.digitalmount@gmail.com', 'mezabiullakhan@gmail.com', 'zabiullakhanofficial@gmail.com'];
                     const isSuperAdminAccount = user.email && SUPER_ADMIN_EMAILS.includes(user.email.toLowerCase());
+                    let profileResolved = false;
 
-                    profileUnsub = db.collection('users').doc(user.uid).onSnapshot(doc => {
+                    const fallbackTimer = setTimeout(() => {
+                        if (!profileResolved) {
+                            profileResolved = true;
+                            console.warn("SM SPORTS: User profile listener timed out, applying resilient fallback profile.");
+                            setUserProfile({
+                                uid: user.uid,
+                                email: user.email || '',
+                                name: user.displayName || 'System Operator',
+                                role: isSuperAdminAccount ? UserRole.SUPER_ADMIN : UserRole.ADMIN,
+                                plan: isSuperAdminAccount
+                                    ? { type: 'ENTERPRISE', maxTeams: 100, maxAuctions: 100 }
+                                    : { type: 'FREE', maxTeams: 2, maxAuctions: 1 }
+                            });
+                        }
+                    }, 3500);
+
+                    const unsubDoc = db.collection('users').doc(user.uid).onSnapshot(doc => {
+                        profileResolved = true;
+                        clearTimeout(fallbackTimer);
                         const userData = doc.data();
                         const isGlobalAdmin = isSuperAdminAccount || userData?.role === UserRole.SUPER_ADMIN;
                         
@@ -165,10 +184,12 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
                         };
                         setUserProfile(profile);
                     }, err => {
+                        profileResolved = true;
+                        clearTimeout(fallbackTimer);
                         handleFirestoreError(err, 'GET', `users/${user.uid}`);
                         console.error("User Profile Listener Error:", err);
                         
-                        // GRACEFUL FAIL: If profile fetch fails but they are a hardcoded admin, allow them in.
+                        // GRACEFUL FAIL: If profile fetch fails, still unblock authenticated user
                         if (isSuperAdminAccount) {
                             console.warn("SM SPORTS: Profile fetch failed, but admin email detected. Granting emergency access.");
                             setUserProfile({
@@ -179,15 +200,20 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
                                 plan: { type: 'ENTERPRISE', maxTeams: 100, maxAuctions: 100 }
                             });
                         } else {
-                            // Non-admin fail: provide a basic viewer profile so they aren't stuck on the loader
                             setUserProfile({
                                 uid: user.uid,
                                 email: user.email || '',
-                                name: user.displayName || 'Guest User',
-                                role: UserRole.VIEWER
+                                name: user.displayName || 'System Operator',
+                                role: UserRole.ADMIN,
+                                plan: { type: 'FREE', maxTeams: 2, maxAuctions: 1 }
                             });
                         }
                     });
+
+                    profileUnsub = () => {
+                        clearTimeout(fallbackTimer);
+                        unsubDoc();
+                    };
                 }
             } else {
                 profileUnsub();

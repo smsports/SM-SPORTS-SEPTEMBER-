@@ -252,7 +252,14 @@ service cloud.firestore {
         // Auction registrations are public for the progress bar and headcount
         allow read: if true;
         allow create: if isAdmin(auctionId) || isValidPublicRegistration(incoming());
-        allow update, delete: if isAdmin(auctionId);
+        allow update: if isAdmin(auctionId) || (
+          isValidPublicRegistration(incoming()) &&
+          (!('paymentStatus' in existing()) || (existing().paymentStatus != 'PAID' && existing().paymentStatus != 'COMPLETED' && existing().paymentStatus != 'ADMIN_EXEMPT')) &&
+          (!('status' in existing()) || existing().status != 'APPROVED') &&
+          (!('paymentStatus' in incoming()) || incoming().paymentStatus in ['PENDING_PAYMENT', 'FAILED']) &&
+          (!('status' in incoming()) || incoming().status == 'PENDING')
+        );
+        allow delete: if isAdmin(auctionId);
 
         match /documents/{docId} {
           allow read: if true;

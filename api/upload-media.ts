@@ -1,4 +1,4 @@
-import { handleUploadMedia } from '../lib/mediaService';
+import { handleUploadMedia } from '../lib/mediaService.ts';
 
 export const config = {
     api: {

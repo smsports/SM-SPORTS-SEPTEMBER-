@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { AuctionCategory, FormField } from '../types';
-import { resolveMediaSrc } from '../components/MediaImage';
+import { preloadImagesForPdf, getPdfFittedImageStyle } from '../components/MediaImage';
 
 export interface RegistrationPdfRecord {
     id: string;
@@ -82,6 +82,8 @@ export const generateRegistrationStylePDF = async ({
     document.body.appendChild(pdfContainer);
 
     try {
+        onProgress?.(2);
+        await new Promise((r) => setTimeout(r, 0));
         const sortedRecords = [...records];
 
         const getGroupValue = (rec: RegistrationPdfRecord) =>
@@ -128,7 +130,7 @@ export const generateRegistrationStylePDF = async ({
                         ? Number(a.playerNumber)
                         : 999999;
                 const numB =
-                    b.playerNumber !== undefined && b.playerNumber !== null && a.playerNumber !== ''
+                    b.playerNumber !== undefined && b.playerNumber !== null && b.playerNumber !== ''
                         ? Number(b.playerNumber)
                         : 999999;
                 if (numA !== numB) return numA - numB;
@@ -190,22 +192,61 @@ export const generateRegistrationStylePDF = async ({
         }
 
         const totalPages = pagesToRender.length;
-        const resolvedSysLogo = systemBranding.logo ? await resolveMediaSrc(systemBranding.logo) : '';
-        const resolvedAuctionLogo = auctionLogoUrl ? await resolveMediaSrc(auctionLogoUrl) : '';
+        const showPhoto = selectedFields.includes('profilePic') || selectedFields.includes('photoUrl');
+
+        // Parallel batch preload of logos + player photos (only if photo column is enabled)
+        const urlsToPreload: string[] = [];
+        if (systemBranding.logo) urlsToPreload.push(systemBranding.logo);
+        if (auctionLogoUrl) urlsToPreload.push(auctionLogoUrl);
+        if (showPhoto) {
+            for (const rec of sortedRecords) {
+                if (rec.profilePic) urlsToPreload.push(rec.profilePic);
+            }
+        }
+
+        const preloadedMap = urlsToPreload.length > 0
+            ? await preloadImagesForPdf(urlsToPreload, {
+                  maxDim: playersPerPage === 1 ? 520 : 360,
+                  concurrency: 6,
+                  isCancelled: () => Boolean(isCancelledRef?.current),
+                  onProgress: (done, total) => {
+                      onProgress?.(Math.min(35, 2 + Math.round((done / Math.max(1, total)) * 33)));
+                  },
+              })
+            : new Map<string, string>();
+        onProgress?.(35);
+
+        if (isCancelledRef?.current) {
+            throw new Error('PDF_CANCELLED');
+        }
+
+        const resolvedSysLogo = systemBranding.logo
+            ? preloadedMap.get(systemBranding.logo) || ''
+            : '';
+        const resolvedAuctionLogo = auctionLogoUrl
+            ? preloadedMap.get(auctionLogoUrl) || ''
+            : '';
 
         for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
             if (isCancelledRef?.current) {
                 throw new Error('PDF_CANCELLED');
             }
-            onProgress?.(Math.round(((pageIndex + 1) / totalPages) * 100));
+            const startPct = 35 + Math.round((pageIndex / Math.max(1, totalPages)) * 64);
+            onProgress?.(Math.min(99, startPct));
+            if (pageIndex === 0) {
+                await new Promise((r) => setTimeout(r, 0));
+            }
 
             const { players: rawPageRegs, globalStartIndex } = pagesToRender[pageIndex];
-            const pageRegs = await Promise.all(
-                rawPageRegs.map(async (r) => ({
-                    ...r,
-                    profilePic: r.profilePic ? await resolveMediaSrc(r.profilePic) : r.profilePic,
-                }))
-            );
+            const pageRegs = showPhoto
+                ? rawPageRegs.map((r) => ({
+                      ...r,
+                      profilePic: r.profilePic
+                          ? preloadedMap.get(r.profilePic) ||
+                            (r.profilePic.startsWith('data:') || r.profilePic.startsWith('blob:') ? r.profilePic : '')
+                          : r.profilePic,
+                  }))
+                : rawPageRegs;
 
             let gridCols = 1;
             let gridRows = '1fr';
@@ -239,7 +280,6 @@ export const generateRegistrationStylePDF = async ({
 
             const showName = selectedFields.includes('fullName') || selectedFields.includes('name');
             const showRole = selectedFields.includes('playerType') || selectedFields.includes('role');
-            const showPhoto = selectedFields.includes('profilePic') || selectedFields.includes('photoUrl');
             const showTeam = selectedFields.includes('teamName') || selectedFields.includes('soldTo');
             const showSoldPrice = selectedFields.includes('soldPrice');
 
@@ -265,7 +305,7 @@ export const generateRegistrationStylePDF = async ({
                     <!-- Header -->
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; padding: 0 0 3mm 0; margin-bottom: 4mm; position: relative; z-index: 10; height: 25mm; flex-shrink: 0; box-sizing: border-box;">
                         <div style="display: flex; align-items: center; gap: 5mm;">
-                            ${resolvedSysLogo ? `<img src="${resolvedSysLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain; border-radius: 2mm;" />` : ''}
+                            ${resolvedSysLogo ? `<div style="height: 18mm; width: 18mm; border-radius: 2mm; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><img src="${resolvedSysLogo}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(resolvedSysLogo, 18, 18)}" /></div>` : ''}
                             <div style="display: flex; flex-direction: column; justify-content: center;">
                                 <h1 style="margin: 0; font-size: 22pt; font-weight: 900; text-transform: uppercase; letter-spacing: -0.5px; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">SM SPORTS</h1>
                                 <p style="margin: 1mm 0 0 0; font-size: 10pt; font-weight: 700; opacity: 0.9; text-transform: uppercase; letter-spacing: 1.5px;">${escapeHtml(systemBranding.tagline)}</p>
@@ -276,7 +316,7 @@ export const generateRegistrationStylePDF = async ({
                                 <h2 style="margin: 0; font-size: 15pt; font-weight: 900; text-transform: uppercase; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#1f2937'}; line-height: 1;">${escapeHtml(auctionTitle || 'Tournament')}</h2>
                                 <p style="margin: 1mm 0 0 0; font-size: 9pt; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px;">${escapeHtml(subtitle)}</p>
                             </div>
-                            ${resolvedAuctionLogo ? `<img src="${resolvedAuctionLogo}" referrerpolicy="no-referrer" style="height: 18mm; width: 18mm; object-fit: contain;" />` : ''}
+                            ${resolvedAuctionLogo ? `<div style="height: 18mm; width: 18mm; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><img src="${resolvedAuctionLogo}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(resolvedAuctionLogo, 18, 18)}" /></div>` : ''}
                         </div>
                     </div>
 
@@ -350,7 +390,7 @@ export const generateRegistrationStylePDF = async ({
                                     ${showPhoto ? `
                                         <div style="width: 10mm; height: 10mm; border-radius: 1mm; overflow: hidden; flex-shrink: 0; background: #e2e8f0; display: flex; align-items: center; justify-content: center;">
                                             ${reg.profilePic ? `
-                                                <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="width: 100%; height: 100%; object-fit: cover;" />
+                                                <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(reg.profilePic, 10, 10)}" />
                                             ` : `
                                                 <span style="font-size: 6pt; font-weight: bold; color: #94a3b8; font-family: sans-serif;">${reg.fullName ? escapeHtml(reg.fullName.charAt(0).toUpperCase()) : '?'}</span>
                                             `}
@@ -401,15 +441,19 @@ export const generateRegistrationStylePDF = async ({
                                         </div>
                                     ` : ''}
                                     <div style="display: flex; gap: ${isSingle ? '12mm' : '3.5mm'}; align-items: start;">
-                                        ${showPhoto ? `
-                                            <div style="width: ${isSingle ? '68mm' : isDense ? '17mm' : '28mm'}; height: ${isSingle ? '80mm' : isDense ? '21mm' : '36mm'}; border-radius: ${isSingle ? '8mm' : '2.5mm'}; overflow: hidden; border: ${isSingle ? '6px' : '2px'} solid ${pdfTheme === 'ADVAYA' ? '#fbbf2444' : '#f1f5f9'}; flex-shrink: 0; background: ${pdfTheme === 'ADVAYA' ? '#1e293b' : '#f1f5f9'}; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                                        ${showPhoto ? (() => {
+                                            const boxW = isSingle ? 68 : isDense ? 17 : 28;
+                                            const boxH = isSingle ? 80 : isDense ? 21 : 36;
+                                            return `
+                                            <div style="width: ${boxW}mm; height: ${boxH}mm; border-radius: ${isSingle ? '8mm' : '2.5mm'}; overflow: hidden; border: ${isSingle ? '6px' : '2px'} solid ${pdfTheme === 'ADVAYA' ? '#fbbf2444' : '#e2e8f0'}; flex-shrink: 0; background: ${pdfTheme === 'ADVAYA' ? '#1e293b' : '#f1f5f9'}; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
                                                 ${reg.profilePic ? `
-                                                    <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="width: 100%; height: 100%; object-fit: cover;" />
+                                                    <img src="${reg.profilePic}" referrerpolicy="no-referrer" style="${getPdfFittedImageStyle(reg.profilePic, boxW, boxH)}" />
                                                 ` : `
                                                     <span style="font-size: ${isSingle ? '48pt' : '18pt'}; font-weight: 900; color: #94a3b8; font-family: sans-serif;">${reg.fullName ? escapeHtml(reg.fullName.charAt(0).toUpperCase()) : '?'}</span>
                                                 `}
                                             </div>
-                                        ` : ''}
+                                        `;
+                                        })() : ''}
                                         <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
                                             ${showName ? `
                                                 <h3 style="margin: 0 0 1.5mm 0; padding-right: ${selectedFields.includes('playerNumber') ? (isSingle ? '30mm' : '12mm') : '0'}; font-size: ${isSingle ? '30pt' : isDense ? '8.5pt' : '11.5pt'}; font-weight: 900; text-transform: uppercase; line-height: 1.2; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#0f172a'}; word-wrap: break-word; overflow-wrap: break-word; word-break: normal; letter-spacing: -0.2px;">
@@ -490,15 +534,26 @@ export const generateRegistrationStylePDF = async ({
                 </div>
             `;
 
-            const canvas = await html2canvas(pdfContainer.querySelector('#pdf-page') as HTMLElement, {
-                scale: 2,
+            const pageEl = pdfContainer.querySelector('#pdf-page') as HTMLElement;
+            const canvas = await html2canvas(pageEl, {
+                scale: 1.5,
                 useCORS: true,
+                logging: false,
+                imageTimeout: 2500,
                 backgroundColor: pdfTheme === 'ADVAYA' ? '#0a0a0a' : '#ffffff',
+                ignoreElements: (el) =>
+                    (el.parentElement === document.body && el !== pdfContainer) ||
+                    el.tagName === 'STYLE' ||
+                    (el.tagName === 'LINK' && (el as HTMLLinkElement).rel === 'stylesheet'),
             });
 
-            const imgData = canvas.toDataURL('image/jpeg', 0.95);
+            const imgData = canvas.toDataURL('image/jpeg', 0.85);
             if (pageIndex > 0) doc.addPage();
-            doc.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+            doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+            const donePct = 35 + Math.round(((pageIndex + 1) / Math.max(1, totalPages)) * 65);
+            onProgress?.(Math.min(100, donePct));
+            // Yield so React progress bar and cancel button stay responsive
+            await new Promise((r) => setTimeout(r, 0));
         }
 
         doc.save(fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);

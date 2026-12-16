@@ -308,10 +308,10 @@ export const AuctionAwardsModal: React.FC<Props> = ({
         setIsExporting(true);
         try {
             if (document.fonts?.ready) await document.fonts.ready;
-            await new Promise(r => setTimeout(r, 200));
+            await new Promise(r => setTimeout(r, 80));
 
             const canvas = await html2canvas(posterRef.current, {
-                scale: 2.5,
+                scale: 2,
                 useCORS: true,
                 allowTaint: true,
                 backgroundColor: isDark ? '#09090b' : '#ffffff',

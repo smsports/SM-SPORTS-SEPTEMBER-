@@ -102,12 +102,40 @@ export const fastCompressImageToBlob = async (
         }
     }
 
-    // Handle iOS HEIC/HEIF
+    // Handle iOS HEIC/HEIF (check MIME, filename, AND magic bytes in case OS renamed .heic to .jpg)
     let processedFile: File | Blob | string = file;
     if (typeof file !== 'string') {
         const fileType = (file as any).type?.toLowerCase() || '';
         const fileName = (file as any).name?.toLowerCase() || '';
-        if (fileType.includes('heic') || fileType.includes('heif') || fileName.endsWith('.heic') || fileName.endsWith('.heif')) {
+        let detectedHeic =
+            fileType.includes('heic') ||
+            fileType.includes('heif') ||
+            fileName.endsWith('.heic') ||
+            fileName.endsWith('.heif');
+        if (!detectedHeic && file.size >= 12) {
+            try {
+                const head = new Uint8Array(await file.slice(0, 48).arrayBuffer());
+                if (
+                    head.length >= 12 &&
+                    String.fromCharCode(head[4], head[5], head[6], head[7]) === 'ftyp'
+                ) {
+                    let brands = '';
+                    for (let i = 8; i < head.length; i++) brands += String.fromCharCode(head[i]);
+                    const lower = brands.toLowerCase();
+                    if (
+                        lower.includes('heic') ||
+                        lower.includes('heix') ||
+                        lower.includes('hevc') ||
+                        lower.includes('hevx') ||
+                        lower.includes('mif1') ||
+                        lower.includes('msf1')
+                    ) {
+                        detectedHeic = true;
+                    }
+                }
+            } catch (_) {}
+        }
+        if (detectedHeic) {
             try {
                 const converted = await heic2any({
                     blob: file,
@@ -283,6 +311,22 @@ export const uploadMediaToFirestore = async (
         const chunkSize = 550000; // Safe below Firestore 1 MiB doc limit
         const totalChunks = Math.max(1, Math.ceil(rawBase64.length / chunkSize));
 
+        // Generate an instant ~16KB 360px thumbnail right inside the same doc so grids & PDFs load without reading chunks
+        let thumbDataUrl: string | undefined;
+        const isSmallOrVector = detectedExt === 'svg' || detectedExt === 'gif' || rawBase64.length <= 55_000;
+        if (!isSmallOrVector && typeof document !== 'undefined') {
+            try {
+                const tUrl = await compressImage(dataUrl, {
+                    maxWidth: 360,
+                    maxHeight: 360,
+                    maxDataUrlLength: 28_000,
+                });
+                if (tUrl && tUrl.startsWith('data:image/') && tUrl.length < dataUrl.length) {
+                    thumbDataUrl = tUrl;
+                }
+            } catch (_) {}
+        }
+
         const docRef = db.collection('mediaAssets').doc(assetId);
 
         if (totalChunks === 1) {
@@ -295,6 +339,7 @@ export const uploadMediaToFirestore = async (
                 size: Math.floor(rawBase64.length * 0.75),
                 totalChunks: 1,
                 dataUrl,
+                ...(thumbDataUrl ? { thumbDataUrl } : {}),
                 createdAt: Date.now()
             });
         } else {
@@ -306,6 +351,7 @@ export const uploadMediaToFirestore = async (
                 mimeType: detectedMime,
                 size: Math.floor(rawBase64.length * 0.75),
                 totalChunks,
+                ...(thumbDataUrl ? { thumbDataUrl } : {}),
                 createdAt: Date.now()
             });
 
@@ -531,7 +577,8 @@ export const uploadImageOrFallback = async (
     const sanitizedCategory = category.replace(/[^a-zA-Z0-9_-]/g, '_');
     const path = `auctions/${auctionId}/registrations/${sanitizedCategory}_${timestamp}_${random}.${ext}`;
 
-    // Prepare original blob without any lossy downscaling or dimension clamping
+    // Prepare upload blob: preserve small files/SVGs/GIFs verbatim; smartly normalize HEIC & oversized (>280KB) photos
+    // so player avatars & banners fit in a single fast doc (<480KB) and never stall mobile connections or exceed quotas.
     let blobToUpload: Blob | null = null;
     if (typeof file === 'string') {
         if (file.startsWith('blob:')) {
@@ -547,8 +594,50 @@ export const uploadImageOrFallback = async (
         blobToUpload = file;
     }
 
-    // Step 1: Upload pristine original file (up to 25MB+) to the dedicated high-res media service
-    // This retains 100% original binary bytes on disk and in Firestore mediaAssets backup
+    const isHeic = mimeType.includes('heic') || mimeType.includes('heif') || ext === 'heic' || ext === 'heif';
+    const isVectorOrAnimated = mimeType.includes('svg') || mimeType.includes('gif') || ext === 'svg' || ext === 'gif';
+    const rawByteSize = blobToUpload?.size || (typeof file === 'string' ? getDataUrlByteSize(file) : 0);
+
+    const isProfileUpload = compressType === 'PROFILE' || compressType === 'OVERLAY' || category === 'player_photo';
+    const sizeThreshold = isProfileUpload ? 90 * 1024 : 260 * 1024;
+
+    if (blobToUpload && !isVectorOrAnimated && (isHeic || rawByteSize > sizeThreshold)) {
+        try {
+            const targetLimits: Record<ImageUploadType, { maxW: number; maxH: number; maxChars: number; q: number }> = {
+                PROFILE: { maxW: 720, maxH: 720, maxChars: 120_000, q: 0.85 },
+                OVERLAY: { maxW: 960, maxH: 960, maxChars: 180_000, q: 0.86 },
+                LOGO: { maxW: 1000, maxH: 1000, maxChars: 340_000, q: 0.90 },
+                REG_LOGO: { maxW: 1000, maxH: 1000, maxChars: 340_000, q: 0.90 },
+                QR: { maxW: 1000, maxH: 1000, maxChars: 300_000, q: 0.92 },
+                PAYMENT: { maxW: 1400, maxH: 1800, maxChars: 320_000, q: 0.88 },
+                BANNER: { maxW: 2200, maxH: 1600, maxChars: 480_000, q: 0.90 },
+                REG_BANNER: { maxW: 2200, maxH: 1600, maxChars: 480_000, q: 0.90 },
+                POSTER: { maxW: 2048, maxH: 2560, maxChars: 480_000, q: 0.90 },
+                REG_WELCOME_POSTER: { maxW: 2048, maxH: 2560, maxChars: 480_000, q: 0.90 },
+                MODAL: { maxW: 1800, maxH: 1800, maxChars: 420_000, q: 0.90 },
+                GENERAL: { maxW: 1600, maxH: 1600, maxChars: 380_000, q: 0.88 },
+            };
+            const lim = targetLimits[compressType] || targetLimits.GENERAL;
+            const optimizedDataUrl = await compressImage(blobToUpload, {
+                type: compressType,
+                maxWidth: lim.maxW,
+                maxHeight: lim.maxH,
+                maxDataUrlLength: lim.maxChars,
+            });
+            if (optimizedDataUrl && optimizedDataUrl.startsWith('data:')) {
+                const optBlob = dataUrlToBlob(optimizedDataUrl);
+                if (optBlob.size > 0 && (isHeic || optBlob.size < rawByteSize)) {
+                    blobToUpload = optBlob;
+                    mimeType = optBlob.type || 'image/jpeg';
+                    ext = mimeType.includes('png') ? 'png' : 'jpg';
+                }
+            }
+        } catch (optErr) {
+            console.warn('[Upload] Client optimization fallback to original:', optErr);
+        }
+    }
+
+    // Step 1: Upload optimized image to dedicated media service (single-doc fast storage when <= 480KB)
     try {
         const mediaEndpointUrl = await uploadToMediaEndpoint(
             blobToUpload || file,

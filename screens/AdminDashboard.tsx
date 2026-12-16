@@ -146,10 +146,16 @@ const AdminDashboard: React.FC = () => {
   }, []);
 
   const setupListener = () => {
-        if (!userProfile?.uid) return () => {};
+        if (!userProfile?.uid) {
+            setLoading(false);
+            return () => {};
+        }
         setLoading(true);
         setError(null);
         let isMounted = true;
+        let didResolve = false;
+        const teamCountCache = new Map<string, number>();
+
         try {
             let query: firebase.firestore.Query = db.collection('auctions');
             // send.smsports@gmail.com requested "all his data back" and to be a normal user.
@@ -160,30 +166,59 @@ const AdminDashboard: React.FC = () => {
                 query = query.where('createdBy', '==', userProfile.uid);
             }
             
-            const unsubscribe = query.onSnapshot(async (snapshot) => {
-                    const auctionsData = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as AuctionSetup));
-                    
-                    // Fetch team counts for each auction to validate plans
-                    const auctionsWithCounts = await Promise.all(auctionsData.map(async (a) => {
-                        try {
-                            const teamsSnap = await db.collection('auctions').doc(a.id).collection('teams').get();
-                            return { ...a, currentTeamCount: teamsSnap.size };
-                        } catch {
-                            return { ...a, currentTeamCount: 0 };
-                        }
-                    }));
-
+            const unsubscribe = query.onSnapshot((snapshot) => {
                     if (!isMounted) return;
-                    auctionsWithCounts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                    setAuctions(auctionsWithCounts);
+                    didResolve = true;
+                    const auctionsData = snapshot.docs.map(d => {
+                        const data = d.data();
+                        const cachedCount = teamCountCache.get(d.id);
+                        return {
+                            id: d.id,
+                            ...data,
+                            currentTeamCount: cachedCount !== undefined ? cachedCount : (data.currentTeamCount || 0)
+                        } as AuctionSetup & { currentTeamCount?: number };
+                    });
+
+                    auctionsData.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    setAuctions(auctionsData);
                     setLoading(false);
+
+                    // Lazily resolve team counts in the background for auctions not yet cached
+                    const uncached = auctionsData.filter(a => !teamCountCache.has(a.id)).slice(0, 25);
+                    if (uncached.length > 0) {
+                        Promise.all(uncached.map(async (a) => {
+                            try {
+                                const teamsSnap = await db.collection('auctions').doc(a.id).collection('teams').get();
+                                teamCountCache.set(a.id, teamsSnap.size);
+                                return { id: a.id, count: teamsSnap.size };
+                            } catch {
+                                return { id: a.id, count: a.currentTeamCount || 0 };
+                            }
+                        })).then(counts => {
+                            if (!isMounted) return;
+                            const countMap = new Map(counts.map(c => [c.id, c.count]));
+                            setAuctions(prev => prev.map(item =>
+                                countMap.has(item.id) ? { ...item, currentTeamCount: countMap.get(item.id) } : item
+                            ));
+                        }).catch(() => {});
+                    }
                 }, (error: any) => {
                     if (!isMounted) return;
+                    didResolve = true;
                     setLoading(false);
                     setError("Failed to load auctions: " + error.message);
                 });
+
+            // Fallback timeout to ensure dashboard never stays stuck on loading
+            const timeoutTimer = setTimeout(() => {
+                if (isMounted && !didResolve) {
+                    setLoading(false);
+                }
+            }, 5000);
+
             return () => {
                 isMounted = false;
+                clearTimeout(timeoutTimer);
                 unsubscribe();
             };
         } catch (e: any) {
@@ -511,6 +546,28 @@ const AdminDashboard: React.FC = () => {
             </div>
         )}
 
+        {loading && auctions.length === 0 ? (
+            <div className={`p-16 rounded-[2.5rem] border flex flex-col items-center justify-center gap-4 ${isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-gray-100 shadow-sm'}`}>
+                <RefreshCw className={`w-8 h-8 animate-spin ${isDark ? 'text-accent' : 'text-blue-600'}`} />
+                <p className={`text-xs font-black uppercase tracking-widest ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Loading Your Tournaments...</p>
+            </div>
+        ) : filteredAuctions.length === 0 ? (
+            <div className={`p-16 rounded-[2.5rem] border flex flex-col items-center justify-center gap-4 text-center ${isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-gray-100 shadow-sm'}`}>
+                <Gavel className={`w-10 h-10 ${isDark ? 'text-zinc-600' : 'text-gray-300'}`} />
+                <p className={`text-sm font-black uppercase tracking-wider ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>
+                    {error ? 'Could not load tournaments right now' : 'No tournaments found'}
+                </p>
+                <p className={`text-xs max-w-md ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
+                    {error ? 'If Firestore daily quota was reached or connection timed out, try refreshing below.' : 'Click "Start New Auction" above to create your first tournament.'}
+                </p>
+                <button
+                    onClick={() => setupListener()}
+                    className={`px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-800'}`}
+                >
+                    <RefreshCw className="w-3.5 h-3.5" /> Refresh Dashboard
+                </button>
+            </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-6 lg:gap-8">
             {filteredAuctions.map((auction) => {
                 const isPaidAuction = auction.isPaid === true || userProfile?.role === UserRole.SUPER_ADMIN;
@@ -784,6 +841,7 @@ const AdminDashboard: React.FC = () => {
             );
         })}
         </div>
+        )}
     </div>
     );
   };

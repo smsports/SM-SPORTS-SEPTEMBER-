@@ -25,7 +25,11 @@
       "destination": "/api/reconcile-payment"
     },
     {
-      "source": "/((?!api/|\\.well-known/|assets/|manifest\\.json|sw\\.js|registerSW\\.js|workbox-|icon-|apple-touch-icon\\.png|icon\\.svg).*)",
+      "source": "/uploads/:filename",
+      "destination": "/api/media/:filename"
+    },
+    {
+      "source": "/((?!api/|uploads/|\\.well-known/|assets/|manifest\\.json|sw\\.js|registerSW\\.js|workbox-|icon-|apple-touch-icon\\.png|icon\\.svg).*)",
       "destination": "/index.html"
     }
   ],

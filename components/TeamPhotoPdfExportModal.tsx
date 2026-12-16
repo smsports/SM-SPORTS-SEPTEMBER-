@@ -6,7 +6,7 @@ import {
   Loader2, Sparkles, Shield, User, Image as ImageIcon, Crown, Phone, Shirt, Eye
 } from 'lucide-react';
 import { resolveTeamSquad, findPlayerRegistration, getPlayerFieldValue } from '../utils';
-import { MediaImage, resolveMediaSrc } from './MediaImage';
+import { MediaImage, preloadImagesForPdf } from './MediaImage';
 
 export interface PhotoFieldOption {
   id: string;
@@ -42,45 +42,7 @@ interface Props {
   systemLogoUrl?: string;
 }
 
-// Convert image url to base64 safely for jsPDF embedding
-const loadImageDataUrl = async (url: string): Promise<string | null> => {
-  if (!url) return null;
-  if (url.startsWith('data:image/')) return url;
-
-  const resolvedUrl = await resolveMediaSrc(url);
-  if (!resolvedUrl) return null;
-
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const timeout = setTimeout(() => resolve(null), 6000);
-
-    img.onload = () => {
-      clearTimeout(timeout);
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.min(img.naturalWidth || 400, 400);
-        canvas.height = Math.min(img.naturalHeight || 400, 400);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) { resolve(null); return; }
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const data = canvas.toDataURL('image/jpeg', 0.85);
-        resolve(data);
-      } catch (e) {
-        resolve(null);
-      }
-    };
-
-    img.onerror = () => {
-      clearTimeout(timeout);
-      resolve(null);
-    };
-
-    img.src = resolvedUrl;
-  });
-};
+// Note: player & owner photos are preloaded in parallel batches via preloadImagesForPdf
 
 export const TeamPhotoPdfExportModal: React.FC<Props> = ({
   isOpen,
@@ -202,19 +164,12 @@ export const TeamPhotoPdfExportModal: React.FC<Props> = ({
       const pageHeight = 297;
       const isDark = pdfTheme === 'DARK';
 
-      let isFirstPage = true;
-
-      for (let tIdx = 0; tIdx < targetTeams.length; tIdx++) {
-        const team = targetTeams[tIdx];
-        setExportProgress(`Processing team ${tIdx + 1} of ${targetTeams.length}: ${team.name}...`);
-
-        // Resolve complete squad including directly assigned players
+      const teamSquadCache = targetTeams.map((team) => {
         const squad = resolveTeamSquad(team, allPlayers);
         const captainInfo = getTeamCaptainInfo(team, squad);
         const ownerName = team.ownerName || team.owner || '';
         const isOwnerCaptain = team.isOwnerCaptain !== false && !team.captainName && !!ownerName;
 
-        // Squad items list (including owner at top if owner is captain and not in squad)
         const squadList: Player[] = [];
         const ownerInSquad = squad.find(p => p.name.trim().toLowerCase() === ownerName.trim().toLowerCase());
 
@@ -240,17 +195,43 @@ export const TeamPhotoPdfExportModal: React.FC<Props> = ({
         }
 
         squadList.push(...squad);
+        return { team, squad, captainInfo, ownerName, squadList };
+      });
 
-        // Preload player photos to base64
+      // Collect and preload ALL unique photos across all selected teams in 8-way parallel batches
+      const includePhoto = selectedFieldIds.includes('photo');
+      let preloadedPhotos = new Map<string, string>();
+      if (includePhoto) {
+        const photoUrls: string[] = [];
+        for (const entry of teamSquadCache) {
+          for (const p of entry.squadList) {
+            const reg = findPlayerRegistration(p, registrations);
+            const photoUrl = p.photoUrl || reg?.profilePic || '';
+            if (photoUrl) photoUrls.push(photoUrl);
+          }
+        }
+        preloadedPhotos = await preloadImagesForPdf(photoUrls, {
+          maxDim: 360,
+          concurrency: 6,
+          onProgress: (done, total) => {
+            setExportProgress(`Loading player photos (${done}/${total})...`);
+          },
+        });
+      }
+
+      let isFirstPage = true;
+
+      for (let tIdx = 0; tIdx < teamSquadCache.length; tIdx++) {
+        const { team, squad, captainInfo, ownerName, squadList } = teamSquadCache[tIdx];
+        setExportProgress(`Building PDF pages for ${team.name} (${tIdx + 1}/${teamSquadCache.length})...`);
+
         const playerPhotos: Record<string, string | null> = {};
-        for (const p of squadList) {
-          const key = String(p.id ?? p.name);
-          const reg = findPlayerRegistration(p, registrations);
-          const photoUrl = p.photoUrl || reg?.profilePic || '';
-          if (photoUrl) {
-            playerPhotos[key] = await loadImageDataUrl(photoUrl);
-          } else {
-            playerPhotos[key] = null;
+        if (includePhoto) {
+          for (const p of squadList) {
+            const key = String(p.id ?? p.name);
+            const reg = findPlayerRegistration(p, registrations);
+            const photoUrl = p.photoUrl || reg?.profilePic || '';
+            playerPhotos[key] = photoUrl ? (preloadedPhotos.get(photoUrl) || null) : null;
           }
         }
 
@@ -372,7 +353,16 @@ export const TeamPhotoPdfExportModal: React.FC<Props> = ({
 
               if (photoData) {
                 try {
-                  doc.addImage(photoData, 'JPEG', photoX, photoY, photoWidth, photoHeight);
+                  const imgFmt = photoData.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+                  const imgProps = doc.getImageProperties(photoData);
+                  const iw = imgProps?.width || photoWidth;
+                  const ih = imgProps?.height || photoHeight;
+                  const scale = Math.min(photoWidth / iw, photoHeight / ih);
+                  const drawW = iw * scale;
+                  const drawH = ih * scale;
+                  const drawX = photoX + (photoWidth - drawW) / 2;
+                  const drawY = photoY + (photoHeight - drawH) / 2;
+                  doc.addImage(photoData, imgFmt, drawX, drawY, drawW, drawH, undefined, 'FAST');
                 } catch (e) {
                   // Fallback letter avatar
                   doc.setFont('helvetica', 'bold');
