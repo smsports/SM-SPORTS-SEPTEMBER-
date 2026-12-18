@@ -217,11 +217,15 @@ const ProjectorScreen: React.FC = () => {
       return () => clearInterval(interval);
   }, [sponsorsLength, loopInterval]);
 
+  const showProjectorTicker = state.sponsorConfig?.showTickerOnProjector !== undefined
+      ? state.sponsorConfig.showTickerOnProjector
+      : !!state.sponsorConfig?.showHighlights;
+
   const marqueeContent = useMemo(() => {
        const tName = state.tournamentName?.toUpperCase() || "TOURNAMENT";
        const items = ["WELCOME TO AUCTION"];
        if (tName) items.push(tName);
-       if (state.sponsorConfig?.showHighlights) {
+       if (showProjectorTicker) {
            const soldPlayers = state.teams.flatMap(t => t.players).sort((a, b) => (b.soldPrice || 0) - (a.soldPrice || 0));
            if (soldPlayers.length > 0) items.push(`RECORD BUY: ${soldPlayers[0].name.toUpperCase()} SOLD FOR ${soldPlayers[0].soldPrice} TO ${soldPlayers[0].soldTo?.toUpperCase()}`);
            const purseLeader = [...state.teams].sort((a,b) => b.budget - a.budget)[0];
@@ -232,7 +236,7 @@ const ProjectorScreen: React.FC = () => {
            state.sponsors.forEach(s => { items.push(s.name.toUpperCase()); });
        }
        return items;
-  }, [state.sponsors, state.tournamentName, state.sponsorConfig?.showHighlights, state.teams]);
+  }, [state.sponsors, state.tournamentName, showProjectorTicker, state.teams]);
 
     useEffect(() => {
         let bg = '#f3f4f6';
@@ -257,10 +261,58 @@ const ProjectorScreen: React.FC = () => {
   const prevProjectorPlayerIdRef = useRef<string | number | null>(null);
 
   const customAudio = mergeCustomAudioConfig(state.customAudio, state.draftBoardState?.customAudio);
-  const soldPopupMs = Math.max(
-      0,
-      Number(state.soldPopupDurationSeconds ?? state.draftBoardState?.soldPopupDurationSeconds ?? 4)
-  ) * 1000;
+  const rawSoldSec = state.soldPopupDurationSeconds ?? state.draftBoardState?.soldPopupDurationSeconds;
+  const soldPopupMs = rawSoldSec === 0 ? 0 : 3000;
+
+  // Auto Mode (10s Player Sold hold -> cycle Purses, Top 5, Team Squads, Unsold every 10s)
+  const autoSlides = useMemo(() => {
+      const slides: { type: 'PURSES' | 'TOP_5' | 'SQUAD' | 'UNSOLD'; data?: any }[] = [
+          { type: 'PURSES' },
+          { type: 'TOP_5' },
+          ...state.teams.map(t => ({ type: 'SQUAD' as const, data: { teamId: t.id } }))
+      ];
+      if (state.players.some(p => p.status === 'UNSOLD')) {
+          slides.push({ type: 'UNSOLD' });
+      }
+      return slides;
+  }, [state.teams, state.players]);
+
+  const soldEnteredAtRef = useRef<number | null>(null);
+  const [autoSlideIdx, setAutoSlideIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+      if (display.status !== 'SOLD') {
+          soldEnteredAtRef.current = null;
+          setAutoSlideIdx(null);
+          return;
+      }
+
+      if (!soldEnteredAtRef.current) {
+          soldEnteredAtRef.current = Date.now();
+      }
+
+      const manualOverrideActive = Boolean(state.adminViewOverride && state.adminViewOverride.type !== 'NONE');
+      if (!state.autoModeProjector || manualOverrideActive || state.fullscreenPhotoProjector || autoSlides.length === 0) {
+          setAutoSlideIdx(null);
+          return;
+      }
+
+      const baseSoldAt = (state.lastSoldAt && state.lastSoldAt > 0) ? state.lastSoldAt : soldEnteredAtRef.current;
+
+      const updateSlide = () => {
+          const elapsed = Date.now() - baseSoldAt;
+          if (elapsed < 10000) {
+              setAutoSlideIdx(null);
+          } else {
+              const nextIdx = Math.floor((elapsed - 10000) / 10000) % autoSlides.length;
+              setAutoSlideIdx(nextIdx);
+          }
+      };
+
+      updateSlide();
+      const interval = setInterval(updateSlide, 500);
+      return () => clearInterval(interval);
+  }, [state.autoModeProjector, display.status, state.lastSoldAt, state.adminViewOverride, state.fullscreenPhotoProjector, autoSlides.length]);
 
   // When a new player is selected or auction is in progress, dismiss the sold overlay immediately
   useEffect(() => {
@@ -617,8 +669,96 @@ const ProjectorScreen: React.FC = () => {
       );
   }
 
-  if (state.adminViewOverride && state.adminViewOverride.type !== 'NONE') {
-      const { type, data } = state.adminViewOverride;
+  // Fullscreen Current Bidding Player Picture Mode (Projector)
+  const fsPlayer = (state.currentPlayerId ? state.players.find(p => String(p.id) === String(state.currentPlayerId)) : null) || display.player;
+  if (state.fullscreenPhotoProjector && fsPlayer && display.status !== 'FINISHED') {
+      const isIpl2027 = state.projectorLayout === 'IPL_2027';
+      const fsBidder = display.bidder || (fsPlayer.soldTo ? state.teams.find(t => t.name === fsPlayer.soldTo) || null : null);
+      const fsPrice = display.bid || fsPlayer.soldPrice || getEffectiveBasePrice(fsPlayer, state.categories);
+      return (
+          <div className={`h-screen w-full ${isIpl2027 ? 'bg-[#002266]' : 'bg-[#020617]'} text-white flex flex-col relative overflow-hidden font-sans select-none`}>
+              {isIpl2027 ? <Ipl2027Backdrop /> : <div className="absolute inset-0 bg-[#050b1c]" />}
+              <div className={`flex-1 relative z-10 flex items-center justify-center p-6 md:p-10 ${showProjectorTicker ? 'pb-20' : 'pb-10'} min-h-0`}>
+                  <motion.div
+                      key={`fs-proj-${fsPlayer.id}`}
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.35, ease: 'easeOut' }}
+                      className={`relative w-full h-full max-w-[1680px] rounded-[2rem] overflow-hidden border-4 ${isIpl2027 ? 'border-[#dce4f0] bg-[#001540]' : 'border-cyan-400/50 bg-black/90'} shadow-[0_25px_90px_rgba(0,0,0,0.85)] flex items-center justify-center`}
+                  >
+                      <MediaImage
+                          src={fsPlayer.photoUrl}
+                          highRes
+                          loading="eager"
+                          className="w-full h-full object-contain"
+                          referrerPolicy="no-referrer"
+                          alt={fsPlayer.name}
+                      />
+
+                      {/* Subtle Top-Left Tournament Badge */}
+                      {(state.auctionLogoUrl || state.tournamentName) && (
+                          <div className={`absolute top-5 left-5 flex items-center gap-3 px-4 py-2 rounded-2xl border ${isIpl2027 ? 'bg-[#002875] border-[#dce4f0]' : 'bg-black/80 border-white/20'} shadow-xl`}>
+                              {state.auctionLogoUrl && (
+                                  <MediaImage src={state.auctionLogoUrl} className="w-9 h-9 object-contain rounded-lg bg-white p-0.5" alt="" referrerPolicy="no-referrer" />
+                              )}
+                              <span style={IPL2027_TEXT_3D} className="text-sm md:text-base font-black uppercase tracking-wider text-white">
+                                  {state.tournamentName || 'LIVE AUCTION'}
+                              </span>
+                          </div>
+                      )}
+
+                      {/* Compact Bottom Player Info Plate */}
+                      <div className={`absolute bottom-5 inset-x-6 rounded-2xl border-2 ${isIpl2027 ? 'bg-[#001d5c]/95 border-[#dce4f0]' : 'bg-slate-950/90 border-cyan-400/40'} px-6 py-3.5 flex items-center justify-between gap-6 shadow-2xl`}>
+                          <div className="min-w-0">
+                              <div className="flex items-center gap-2.5 mb-1">
+                                  <span className={`${isIpl2027 ? 'bg-[#c4005c]' : 'bg-cyan-500 text-black'} px-3 py-0.5 rounded text-xs font-black uppercase tracking-widest`}>
+                                      {fsPlayer.category || 'POOL'}
+                                  </span>
+                                  <span className="text-xs md:text-sm font-black uppercase tracking-wider text-cyan-200">
+                                      {fsPlayer.role || fsPlayer.speciality || 'PLAYER'}
+                                  </span>
+                              </div>
+                              <h2 style={IPL2027_TEXT_3D} className="text-2xl md:text-4xl lg:text-5xl font-black uppercase text-white tracking-tight truncate leading-none">
+                                  {fsPlayer.name}
+                              </h2>
+                          </div>
+
+                          <div className="flex items-center gap-6 shrink-0">
+                              {fsBidder && (
+                                  <div className="hidden md:flex items-center gap-3 bg-white/10 px-4 py-2 rounded-xl border border-white/20">
+                                      {fsBidder.logoUrl && (
+                                          <MediaImage src={fsBidder.logoUrl} className="w-9 h-9 rounded-full bg-white p-0.5 object-contain" alt={fsBidder.name} referrerPolicy="no-referrer" />
+                                      )}
+                                      <div className="text-right">
+                                          <p className="text-[10px] font-black uppercase tracking-widest text-cyan-300">{display.status === 'SOLD' ? 'SOLD TO' : 'LEADING'}</p>
+                                          <p className="text-lg font-black uppercase text-white leading-tight">{fsBidder.name}</p>
+                                      </div>
+                                  </div>
+                              )}
+                              <div className={`${isIpl2027 ? 'bg-[#c4005c] border-2 border-[#dce4f0]' : 'bg-emerald-600 border border-emerald-300'} px-6 py-2.5 rounded-xl text-right shadow-lg`}>
+                                  <p className="text-[10px] font-black uppercase tracking-widest text-white/90">
+                                      {display.status === 'SOLD' ? 'FINAL PRICE' : fsBidder ? 'CURRENT BID' : 'BASE PRICE'}
+                                  </p>
+                                  <p style={IPL2027_TEXT_3D} className="text-2xl md:text-4xl font-black text-white tabular-nums leading-none mt-0.5">
+                                      {isIpl2027 ? formatIpl2027Amount(fsPrice) : `₹${fsPrice.toLocaleString()}`}
+                                  </p>
+                              </div>
+                          </div>
+                      </div>
+                  </motion.div>
+              </div>
+              <Marquee show={showProjectorTicker} content={marqueeContent} layout={state.projectorLayout} />
+              <SpinWheelBroadcastOverlay target="PROJECTOR" />
+          </div>
+      );
+  }
+
+  const effectiveOverride = (state.adminViewOverride && state.adminViewOverride.type !== 'NONE')
+      ? state.adminViewOverride
+      : (autoSlideIdx !== null && autoSlides[autoSlideIdx] ? autoSlides[autoSlideIdx] : null);
+
+  if (effectiveOverride && effectiveOverride.type !== 'NONE') {
+      const { type, data } = effectiveOverride;
       const RenderOverrideContainer = ({ children, title }: any) => {
           const isIpl = state.projectorLayout === 'IPL';
           const isIpl2027 = state.projectorLayout === 'IPL_2027';
@@ -626,7 +766,7 @@ const ProjectorScreen: React.FC = () => {
           <div className={`h-screen w-full ${isIpl2027 ? 'bg-[#002b80]' : 'bg-[#020617]'} text-white flex flex-col relative overflow-hidden font-sans`}>
               {isIpl2027 ? <Ipl2027Backdrop /> : isIpl ? <IplRotatingRings /> : <div className="absolute inset-0 bg-[#080f24]"></div>}
               <Header />
-              <div className="flex-1 p-3 md:p-6 lg:p-8 flex flex-col overflow-hidden relative z-10 min-h-0">
+              <div className={`flex-1 p-3 md:p-6 lg:p-8 ${showProjectorTicker ? 'pb-16 md:pb-16 lg:pb-16' : ''} flex flex-col overflow-hidden relative z-10 min-h-0`}>
                   {title ? (
                       <div className="mb-6 text-center animate-fade-in shrink-0">
                           <div className="inline-block relative">
@@ -644,7 +784,7 @@ const ProjectorScreen: React.FC = () => {
                       {children}
                   </div>
               </div>
-              <Marquee show={state.sponsorConfig?.showTickerOnProjector ?? state.sponsorConfig?.showHighlights ?? false} content={marqueeContent} layout={state.projectorLayout} />
+              <Marquee show={showProjectorTicker} content={marqueeContent} layout={state.projectorLayout} />
               <SpinWheelBroadcastOverlay target="PROJECTOR" />
           </div>
           );
@@ -727,7 +867,7 @@ const ProjectorScreen: React.FC = () => {
                   <div className="h-screen w-full bg-[#002b80] text-white flex flex-col relative overflow-hidden font-sans select-none">
                       <Ipl2027Backdrop />
 
-                      <div className="flex-1 relative z-10 flex flex-col px-8 lg:px-14 pt-5 pb-6 min-h-0">
+                      <div className={`flex-1 relative z-10 flex flex-col px-8 lg:px-14 pt-5 ${showProjectorTicker ? 'pb-16' : 'pb-6'} min-h-0`}>
                           {/* Top Title Header matching IPL 2027 Team Funds Infographic (Solid + 3D + SM Sports right logo) */}
                           <div className="flex items-center gap-5 mb-3 shrink-0">
                               <Ipl2027Badge logoUrl={emblemLogo} sizeClass="w-20 h-20 lg:w-24 lg:h-24" alt="Tournament Logo" />
@@ -837,7 +977,7 @@ const ProjectorScreen: React.FC = () => {
                           </div>
                       </div>
 
-                      <Marquee show={state.sponsorConfig?.showTickerOnProjector ?? state.sponsorConfig?.showHighlights ?? false} content={marqueeContent} layout={state.projectorLayout} />
+                      <Marquee show={showProjectorTicker} content={marqueeContent} layout={state.projectorLayout} />
                       <SpinWheelBroadcastOverlay target="PROJECTOR" />
                   </div>
               );
@@ -1174,7 +1314,7 @@ const ProjectorScreen: React.FC = () => {
           <p style={IPL2027_TEXT_3D} className={`text-2xl lg:text-4xl uppercase tracking-[0.6em] font-bold mt-12 animate-pulse ${isIpl2027 ? 'text-[#00f0ff]' : 'text-gray-400'}`}>Thank You For Watching</p>
         </div>
       </div>
-      <Marquee show={!!(state.sponsorConfig?.showOnProjector && state.sponsors.length > 0)} content={marqueeContent} layout={state.projectorLayout} />
+      <Marquee show={showProjectorTicker} content={marqueeContent} layout={state.projectorLayout} />
       <SpinWheelBroadcastOverlay target="PROJECTOR" />
     </div>
     );
@@ -1222,7 +1362,7 @@ const ProjectorScreen: React.FC = () => {
             </div>
           </motion.div>
         </div>
-        <Marquee show={!!(state.sponsorConfig?.showOnProjector && state.sponsors.length > 0)} content={marqueeContent} layout={state.projectorLayout} />
+        <Marquee show={showProjectorTicker} content={marqueeContent} layout={state.projectorLayout} />
         <SpinWheelBroadcastOverlay target="PROJECTOR" />
       </div>
     );
@@ -1239,7 +1379,7 @@ const ProjectorScreen: React.FC = () => {
 
   return (
       <div className="h-screen w-full relative flex flex-col overflow-hidden bg-black">
-          <div className="flex-1 relative overflow-hidden">
+          <div className={`flex-1 relative overflow-hidden ${showProjectorTicker && layout !== 'IPL_2027' && layout !== 'ADVAYA' ? 'pb-12' : ''}`}>
           {layout === 'STANDARD' && (
               <div className="h-full w-full bg-slate-100 flex flex-col font-sans overflow-hidden relative">
                 <Header />
@@ -1277,7 +1417,7 @@ const ProjectorScreen: React.FC = () => {
 
                         {/* Bid Display */}
                         <div className="flex-1 bg-white rounded-[2rem] p-8 shadow-2xl relative overflow-hidden flex flex-col justify-center items-center border-[12px] border-slate-900">
-                            {status === 'SOLD' && (
+                            {showSoldOverlay && status === 'SOLD' && (
                                 <div className="absolute inset-0 z-50 flex items-center justify-center bg-green-600/95 backdrop-blur-md animate-fade-in">
                                     <div className="text-center group">
                                         <div className="bg-white text-green-700 font-black text-[12vh] px-20 py-6 border-[16px] border-green-700 -rotate-3 shadow-2xl animate-bounce-in tracking-widest uppercase mb-10">SOLD</div>
@@ -1650,7 +1790,7 @@ const ProjectorScreen: React.FC = () => {
               const playerRole = player?.role || player?.speciality || 'PLAYER';
               const playerCategory = player?.category || 'AUCTION POOL';
               const playerNationality = (player?.nationality || '').trim();
-              const showTickerSpace = state.sponsorConfig?.showTickerOnProjector ?? state.sponsorConfig?.showHighlights ?? false;
+              const showTickerSpace = showProjectorTicker;
               const statusLabel = status === 'SOLD'
                   ? (bidder ? `SOLD TO ${bidder.name}` : 'SOLD')
                   : status === 'UNSOLD'
@@ -1666,7 +1806,7 @@ const ProjectorScreen: React.FC = () => {
                       <Ipl2027Backdrop />
                       <Header />
 
-                      <div className={`flex-1 flex flex-col justify-between px-8 lg:px-14 relative z-10 min-h-0 pt-2 ${showTickerSpace ? 'pb-14' : 'pb-5'}`}>
+                      <div className={`flex-1 flex flex-col justify-between px-8 lg:px-14 relative z-10 min-h-0 pt-2 ${showTickerSpace ? 'pb-16' : 'pb-5'}`}>
                           <AnimatePresence mode="wait">
                               <motion.div
                                   key={player?.id || 'ipl2027-lot'}
@@ -2076,7 +2216,7 @@ const ProjectorScreen: React.FC = () => {
 
                       <div className="flex-1 flex flex-col gap-10">
                           <div className="flex-1 bg-zinc-900/60 backdrop-blur-md rounded-[3rem] border border-white/10 relative overflow-hidden flex flex-col items-center justify-center shadow-inner">
-                              {status === 'SOLD' && (
+                              {showSoldOverlay && status === 'SOLD' && (
                                   <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/95 backdrop-blur-3xl animate-fade-in text-center">
                                       <div className="text-teal-400 font-black text-[12vw] italic tracking-tighter leading-none animate-bounce-in mb-12 drop-shadow-[0_0_50px_rgba(20,184,166,0.5)]">SOLD</div>
                                       {bidder && (
@@ -2210,7 +2350,7 @@ const ProjectorScreen: React.FC = () => {
                        </div>
 
                        {/* Sold Animation Absolute - Advaya */}
-                       {status === 'SOLD' && (
+                       {showSoldOverlay && status === 'SOLD' && (
                            <motion.div 
                                initial={{ scale: 0.5, opacity: 0, y: 100 }}
                                animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -2246,7 +2386,7 @@ const ProjectorScreen: React.FC = () => {
 
                       <div className="flex-1 flex flex-col gap-8">
                           <div className="flex-1 bg-black rounded-[2rem] border-2 border-cyan-500/50 relative overflow-hidden flex flex-col items-center justify-center shadow-[0_0_40px_rgba(6,182,212,0.2)]">
-                              {status === 'SOLD' && (
+                              {showSoldOverlay && status === 'SOLD' && (
                                   <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-md animate-fade-in">
                                       <div className="text-magenta-500 font-black text-[12vw] italic tracking-tighter leading-none animate-bounce-in drop-shadow-[0_0_30px_rgba(255,0,255,0.8)]">SOLD</div>
                                       {bidder && (
@@ -2347,7 +2487,7 @@ const ProjectorScreen: React.FC = () => {
                               {/* Scanline Effect */}
                               <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.1)_50%)] z-20 pointer-events-none" style={{ backgroundSize: '100% 4px' }}></div>
                               
-                              {status === 'SOLD' && (
+                              {showSoldOverlay && status === 'SOLD' && (
                                   <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/95 backdrop-blur-xl animate-fade-in">
                                       <div className="text-cyan-400 font-black text-[10vw] tracking-widest animate-pulse mb-8 border-y-4 border-cyan-400 px-10 py-2">SOLD_CORE</div>
                                       {bidder && (
@@ -2405,7 +2545,7 @@ const ProjectorScreen: React.FC = () => {
               </div>
           )}
           </div>
-          <Marquee show={state.sponsorConfig?.showTickerOnProjector ?? state.sponsorConfig?.showHighlights ?? false} content={marqueeContent} layout={state.projectorLayout} />
+          <Marquee show={showProjectorTicker} content={marqueeContent} layout={state.projectorLayout} />
           <SpinWheelBroadcastOverlay target="PROJECTOR" />
       </div>
   );

@@ -290,6 +290,15 @@ export interface AuctionState {
   soldPopupDurationSeconds?: number; // Configurable duration (seconds) for SOLD popup across screens
   curatorPassword?: string; // Optional password set by Admin to lock Curator Portal access
   hidePlayerNumbers?: boolean; // Admin toggle to hide/show player numbers across all displays
+  fullscreenPhotoProjector?: boolean; // Display current bidding player photo fullscreen on Projector
+  fullscreenPhotoOBS?: boolean; // Display current bidding player photo fullscreen on OBS
+  autoModeProjector?: boolean; // Auto-cycle Purses/Top 5/Squads after 10s SOLD hold on Projector
+  autoModeOBS?: boolean; // Auto-cycle Purses/Top 5/Squads after 10s SOLD hold on OBS
+  highBidPurseEnabled?: boolean; // Slide in Top Team Purses mini-table in OBS on high bids
+  highBidPurseThreshold?: number; // Bid amount above which mini-table slides in (default 30000)
+  highBidPurseCloseAfterSec?: number; // Seconds before mini-table automatically slides closed (default 8)
+  highBidPurseCloseAmount?: number; // Optional upper bid amount at which mini-table auto-closes immediately
+  lastSoldAt?: number | null; // Timestamp (ms) of last SOLD event for synchronized 10s auto-mode countdown
 }
 
 export type AuctionType = 'BIDDING' | 'DRAFT_BOARD';

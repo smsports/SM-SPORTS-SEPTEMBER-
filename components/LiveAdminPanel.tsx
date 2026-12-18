@@ -4,7 +4,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { AuctionStatus, Team, Player, ProjectorLayout, OBSLayout, UserRole } from '../types';
 import TeamStatusCard from '../components/TeamStatusCard';
 import { SpinningWheelModal } from './SpinningWheelModal';
-import { Play, Check, X, ArrowLeft, Loader2, RotateCcw, AlertOctagon, DollarSign, Cast, Lock, Unlock, Monitor, ChevronDown, Shuffle, Search, User, Palette, Trophy, Gavel, Wallet, Eye, EyeOff, Clock, Zap, Undo2, RefreshCw, LayoutList, ShieldAlert, CreditCard, AlertTriangle, CheckCircle, Users, Copy, ExternalLink, Trash2, Shield } from 'lucide-react';
+import { Play, Check, X, ArrowLeft, Loader2, RotateCcw, AlertOctagon, DollarSign, Cast, Lock, Unlock, Monitor, ChevronDown, Shuffle, Search, User, Palette, Trophy, Gavel, Wallet, Eye, EyeOff, Clock, Zap, Undo2, RefreshCw, LayoutList, ShieldAlert, CreditCard, AlertTriangle, CheckCircle, Users, Copy, ExternalLink, Trash2, Shield, Maximize2, Minimize2, Image as ImageIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { calculateMaxBid, getEffectiveBasePrice, safeUpdateAuctionDoc } from '../utils';
 import { db } from '../firebase';
@@ -102,6 +102,23 @@ const LiveAdminPanel: React.FC = () => {
   const [curatorPassInput, setCuratorPassInput] = useState(state.curatorPassword || '');
   const [showCuratorPass, setShowCuratorPass] = useState(false);
   const [savingCuratorPass, setSavingCuratorPass] = useState(false);
+
+  // High-Bid Purse Mini-Table Config Local State
+  const [highBidThresholdInput, setHighBidThresholdInput] = useState<string>(String(state.highBidPurseThreshold ?? 30000));
+  const [highBidCloseSecInput, setHighBidCloseSecInput] = useState<string>(String(state.highBidPurseCloseAfterSec ?? 8));
+  const [highBidCloseAmountInput, setHighBidCloseAmountInput] = useState<string>(String(state.highBidPurseCloseAmount ?? 0));
+
+  useEffect(() => {
+    setHighBidThresholdInput(String(state.highBidPurseThreshold ?? 30000));
+  }, [state.highBidPurseThreshold]);
+
+  useEffect(() => {
+    setHighBidCloseSecInput(String(state.highBidPurseCloseAfterSec ?? 8));
+  }, [state.highBidPurseCloseAfterSec]);
+
+  useEffect(() => {
+    setHighBidCloseAmountInput(String(state.highBidPurseCloseAmount ?? 0));
+  }, [state.highBidPurseCloseAmount]);
 
   useEffect(() => {
     setCuratorPassInput(state.curatorPassword || '');
@@ -373,9 +390,66 @@ const LiveAdminPanel: React.FC = () => {
       updateSponsorConfig(newConfig);
   };
 
-  const toggleHighlights = () => {
-    const current = state.sponsorConfig || { showOnOBS: false, showOnProjector: false, loopInterval: 5, showHighlights: false };
-    updateSponsorConfig({ ...current, showHighlights: !current.showHighlights });
+  const projTickerActive = state.sponsorConfig?.showTickerOnProjector !== undefined
+      ? state.sponsorConfig.showTickerOnProjector
+      : !!state.sponsorConfig?.showHighlights;
+
+  const obsTickerActive = state.sponsorConfig?.showTickerOnOBS !== undefined
+      ? state.sponsorConfig.showTickerOnOBS
+      : !!state.sponsorConfig?.showHighlights;
+
+  const toggleScreenTicker = (target: 'PROJECTOR' | 'OBS') => {
+      const current = state.sponsorConfig || { showOnOBS: false, showOnProjector: false, loopInterval: 5 };
+      const currentProj = current.showTickerOnProjector !== undefined ? current.showTickerOnProjector : !!current.showHighlights;
+      const currentObs = current.showTickerOnOBS !== undefined ? current.showTickerOnOBS : !!current.showHighlights;
+      const nextProj = target === 'PROJECTOR' ? !currentProj : currentProj;
+      const nextObs = target === 'OBS' ? !currentObs : currentObs;
+      updateSponsorConfig({
+          ...current,
+          showTickerOnProjector: nextProj,
+          showTickerOnOBS: nextObs,
+          showHighlights: nextProj || nextObs
+      });
+  };
+
+  const setFullscreenPhoto = async (target: 'PROJECTOR' | 'OBS' | 'BOTH', show: boolean) => {
+      if (!activeAuctionId) return;
+      const updates: Record<string, any> = {};
+      if (target === 'PROJECTOR' || target === 'BOTH') updates.fullscreenPhotoProjector = show;
+      if (target === 'OBS' || target === 'BOTH') updates.fullscreenPhotoOBS = show;
+      try {
+          await safeUpdateAuctionDoc(activeAuctionId, updates, db);
+      } catch (e: any) {
+          showNotification(e?.message || 'Failed to update fullscreen player photo.');
+      }
+  };
+
+  const toggleAutoMode = async (target: 'PROJECTOR' | 'OBS') => {
+      if (!activeAuctionId) return;
+      const field = target === 'PROJECTOR' ? 'autoModeProjector' : 'autoModeOBS';
+      const currentVal = target === 'PROJECTOR' ? !!state.autoModeProjector : !!state.autoModeOBS;
+      try {
+          await safeUpdateAuctionDoc(activeAuctionId, { [field]: !currentVal }, db);
+      } catch (e: any) {
+          showNotification(e?.message || 'Failed to toggle Auto Mode.');
+      }
+  };
+
+  const saveHighBidPurseConfig = async (overrides?: Record<string, any>) => {
+      if (!activeAuctionId) return;
+      const threshold = Math.max(0, Number(highBidThresholdInput) || 0);
+      const closeAfterSec = Math.max(2, Number(highBidCloseSecInput) || 8);
+      const closeAmount = Math.max(0, Number(highBidCloseAmountInput) || 0);
+      try {
+          await safeUpdateAuctionDoc(activeAuctionId, {
+              highBidPurseThreshold: threshold,
+              highBidPurseCloseAfterSec: closeAfterSec,
+              highBidPurseCloseAmount: closeAmount,
+              ...(overrides || {})
+          }, db);
+      } catch (e: any) {
+          showNotification(e?.message || 'Failed to update high-bid purse table settings.');
+      }
   };
 
   const handleSponsorLoopChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -981,6 +1055,64 @@ const LiveAdminPanel: React.FC = () => {
               </div>
             </div>
 
+            {/* Quick Fullscreen Player Photo (Show / Hide) + Auto Mode Strip */}
+            <div className={`flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded-xl border ${isDark ? 'bg-zinc-900/50 border-accent/10' : 'bg-gray-50 border-blue-500/10'}`}>
+              <div className="flex items-center gap-1 min-w-0">
+                <ImageIcon className={`w-3 h-3 shrink-0 ${isDark ? 'text-cyan-400' : 'text-blue-600'}`} />
+                <span className={`text-[8px] font-black uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Photo Fullscreen:</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={!currentPlayer}
+                  onClick={() => setFullscreenPhoto('PROJECTOR', !state.fullscreenPhotoProjector)}
+                  className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider border transition-all disabled:opacity-35 ${
+                    state.fullscreenPhotoProjector
+                      ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                      : (isDark ? 'bg-zinc-800/70 text-zinc-400 border-zinc-700 hover:text-white' : 'bg-white text-gray-600 border-gray-200')
+                  }`}
+                  title="Toggle Fullscreen Player Photo on Projector"
+                >
+                  Proj {state.fullscreenPhotoProjector ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!currentPlayer}
+                  onClick={() => setFullscreenPhoto('OBS', !state.fullscreenPhotoOBS)}
+                  className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider border transition-all disabled:opacity-35 ${
+                    state.fullscreenPhotoOBS
+                      ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                      : (isDark ? 'bg-zinc-800/70 text-zinc-400 border-zinc-700 hover:text-white' : 'bg-white text-gray-600 border-gray-200')
+                  }`}
+                  title="Toggle Fullscreen Player Photo on OBS"
+                >
+                  OBS {state.fullscreenPhotoOBS ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!currentPlayer}
+                  onClick={() => setFullscreenPhoto('BOTH', true)}
+                  className="px-2 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider bg-cyan-500 hover:bg-cyan-400 text-slate-950 border border-cyan-300 transition-all disabled:opacity-35 flex items-center gap-0.5"
+                  title="Show current player photo fullscreen on Projector & OBS"
+                >
+                  <Maximize2 className="w-2.5 h-2.5" /> Show
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFullscreenPhoto('BOTH', false)}
+                  disabled={!state.fullscreenPhotoProjector && !state.fullscreenPhotoOBS}
+                  className={`px-2 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider border transition-all flex items-center gap-0.5 disabled:opacity-35 ${
+                    (state.fullscreenPhotoProjector || state.fullscreenPhotoOBS)
+                      ? 'bg-rose-600 hover:bg-rose-500 text-white border-rose-400'
+                      : (isDark ? 'bg-zinc-800/70 text-zinc-500 border-zinc-700' : 'bg-white text-gray-400 border-gray-200')
+                  }`}
+                  title="Hide fullscreen player photo on Projector & OBS"
+                >
+                  <Minimize2 className="w-2.5 h-2.5" /> Hide
+                </button>
+              </div>
+            </div>
+
             {/* UNDO BANNER */}
             {lastAction && (
               <div className={`border-l-4 p-2 rounded-xl shadow-md flex justify-between items-center animate-fade-in ${isDark ? 'bg-amber-900/20 border-amber-500 text-amber-200' : 'bg-amber-50 border-amber-500 text-amber-900'}`}>
@@ -1151,45 +1283,232 @@ const LiveAdminPanel: React.FC = () => {
               </div>
             )}
 
-            {/* Sponsor Toggles & Interval */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5">
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => updateSponsorVisibility('PROJECTOR')}
-                  className={`px-2 py-1 rounded-lg flex items-center gap-1 text-[8px] font-black uppercase tracking-widest border transition-all ${state.sponsorConfig?.showOnProjector
-                      ? 'bg-accent text-primary border-accent'
-                      : (isDark ? 'bg-zinc-900 border-accent/10 text-zinc-500' : 'bg-white border-blue-500/10 text-gray-400')}`}
-                >
-                  <Monitor className="w-3 h-3" /> Proj
-                </button>
-                <button
-                  onClick={() => updateSponsorVisibility('OBS')}
-                  className={`px-2 py-1 rounded-lg flex items-center gap-1 text-[8px] font-black uppercase tracking-widest border transition-all ${state.sponsorConfig?.showOnOBS
-                      ? (isDark ? 'bg-purple-500 text-white border-purple-500' : 'bg-purple-600 text-white border-purple-600')
-                      : (isDark ? 'bg-zinc-900 border-accent/10 text-zinc-500' : 'bg-white border-blue-500/10 text-gray-400')}`}
-                >
-                  <Cast className="w-3 h-3" /> OBS
-                </button>
-                <button
-                  onClick={toggleHighlights}
-                  className={`px-2 py-1 rounded-lg flex items-center gap-1 text-[8px] font-black uppercase tracking-widest border transition-all ${state.sponsorConfig?.showHighlights
-                      ? (isDark ? 'bg-orange-500 text-white border-orange-500' : 'bg-orange-600 text-white border-orange-600')
-                      : (isDark ? 'bg-zinc-900 border-accent/10 text-zinc-500' : 'bg-white border-blue-500/10 text-gray-400')}`}
-                >
-                  <LayoutList className="w-3 h-3" /> Ticker
-                </button>
+            {/* Sponsor & Independent Screen Ticker Toggles */}
+            <div className="space-y-2 pt-2 border-t border-white/5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    onClick={() => updateSponsorVisibility('PROJECTOR')}
+                    className={`px-2 py-1 rounded-lg flex items-center gap-1 text-[8px] font-black uppercase tracking-widest border transition-all ${state.sponsorConfig?.showOnProjector
+                        ? 'bg-accent text-primary border-accent'
+                        : (isDark ? 'bg-zinc-900 border-accent/10 text-zinc-500' : 'bg-white border-blue-500/10 text-gray-400')}`}
+                    title="Sponsor Logo on Projector"
+                  >
+                    <Monitor className="w-3 h-3" /> Proj Sponsor
+                  </button>
+                  <button
+                    onClick={() => updateSponsorVisibility('OBS')}
+                    className={`px-2 py-1 rounded-lg flex items-center gap-1 text-[8px] font-black uppercase tracking-widest border transition-all ${state.sponsorConfig?.showOnOBS
+                        ? (isDark ? 'bg-purple-500 text-white border-purple-500' : 'bg-purple-600 text-white border-purple-600')
+                        : (isDark ? 'bg-zinc-900 border-accent/10 text-zinc-500' : 'bg-white border-blue-500/10 text-gray-400')}`}
+                    title="Sponsor Logo on OBS"
+                  >
+                    <Cast className="w-3 h-3" /> OBS Sponsor
+                  </button>
+                </div>
+
+                <div className="relative group w-14">
+                  <input
+                    type="number"
+                    className={`w-full border rounded-lg text-[9px] p-1 pr-5 text-center font-black tabular-nums outline-none ${isDark ? 'bg-zinc-900 border-accent/10 text-white' : 'bg-gray-50 border-blue-500/10 text-gray-900'}`}
+                    value={sponsorLoop}
+                    onChange={handleSponsorLoopChange}
+                    onBlur={saveSponsorLoop}
+                    title="Sponsor Loop Interval (Sec)"
+                  />
+                  <Clock className={`w-2.5 h-2.5 absolute top-1/2 -translate-y-1/2 right-1.5 ${isDark ? 'text-zinc-600' : 'text-gray-400'} pointer-events-none`} />
+                </div>
               </div>
 
-              <div className="relative group w-14">
-                <input
-                  type="number"
-                  className={`w-full border rounded-lg text-[9px] p-1 pr-5 text-center font-black tabular-nums outline-none ${isDark ? 'bg-zinc-900 border-accent/10 text-white' : 'bg-gray-50 border-blue-500/10 text-gray-900'}`}
-                  value={sponsorLoop}
-                  onChange={handleSponsorLoopChange}
-                  onBlur={saveSponsorLoop}
-                  title="Loop Interval (Sec)"
-                />
-                <Clock className={`w-2.5 h-2.5 absolute top-1/2 -translate-y-1/2 right-1.5 ${isDark ? 'text-zinc-600' : 'text-gray-400'} pointer-events-none`} />
+              {/* Independent Ticker Controls for Projector vs OBS */}
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[8px] font-black uppercase tracking-widest ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Bottom Ticker:</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleScreenTicker('PROJECTOR')}
+                    className={`px-2 py-1 rounded-lg flex items-center gap-1 text-[8px] font-black uppercase tracking-widest border transition-all ${projTickerActive
+                        ? 'bg-orange-500 text-white border-orange-400'
+                        : (isDark ? 'bg-zinc-900 border-accent/10 text-zinc-500' : 'bg-white border-blue-500/10 text-gray-400')}`}
+                    title="Show or hide bottom ticker ONLY on Projector"
+                  >
+                    <LayoutList className="w-3 h-3" /> Proj Ticker
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleScreenTicker('OBS')}
+                    className={`px-2 py-1 rounded-lg flex items-center gap-1 text-[8px] font-black uppercase tracking-widest border transition-all ${obsTickerActive
+                        ? 'bg-orange-500 text-white border-orange-400'
+                        : (isDark ? 'bg-zinc-900 border-accent/10 text-zinc-500' : 'bg-white border-blue-500/10 text-gray-400')}`}
+                    title="Show or hide bottom ticker ONLY on OBS"
+                  >
+                    <LayoutList className="w-3 h-3" /> OBS Ticker
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Fullscreen Current Player Photo + Auto Mode + High-Bid Purse Table Controls */}
+          <div className={`rounded-xl p-2.5 space-y-2.5 border ${isDark ? 'bg-primary/50 border-accent/10' : 'bg-gray-50 border-blue-500/10'}`}>
+            {/* Fullscreen Player Photo */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[8px] font-black uppercase tracking-[0.18em] ${isDark ? 'text-cyan-400' : 'text-blue-600'}`}>
+                  Fullscreen Player Photo
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={!currentPlayer}
+                    onClick={() => setFullscreenPhoto('BOTH', true)}
+                    className="px-2 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider bg-cyan-500 hover:bg-cyan-400 text-slate-950 border border-cyan-300 disabled:opacity-35"
+                  >
+                    Show Both
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFullscreenPhoto('BOTH', false)}
+                    disabled={!state.fullscreenPhotoProjector && !state.fullscreenPhotoOBS}
+                    className="px-2 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider bg-rose-600 hover:bg-rose-500 text-white border border-rose-400 disabled:opacity-35"
+                  >
+                    Hide Both
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className={`flex items-center justify-between p-1.5 rounded-lg border ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'}`}>
+                  <span className={`text-[8px] font-black uppercase ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>Projector</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={!currentPlayer}
+                      onClick={() => setFullscreenPhoto('PROJECTOR', true)}
+                      className={`px-1.5 py-0.5 rounded text-[7px] font-black uppercase ${state.fullscreenPhotoProjector ? 'bg-emerald-500 text-zinc-950' : (isDark ? 'bg-zinc-800 text-zinc-400' : 'bg-gray-100 text-gray-600')} disabled:opacity-35`}
+                    >
+                      Show
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFullscreenPhoto('PROJECTOR', false)}
+                      className={`px-1.5 py-0.5 rounded text-[7px] font-black uppercase ${!state.fullscreenPhotoProjector ? 'bg-zinc-700 text-white' : (isDark ? 'bg-zinc-800 text-zinc-400' : 'bg-gray-100 text-gray-600')}`}
+                    >
+                      Hide
+                    </button>
+                  </div>
+                </div>
+                <div className={`flex items-center justify-between p-1.5 rounded-lg border ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'}`}>
+                  <span className={`text-[8px] font-black uppercase ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>OBS</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={!currentPlayer}
+                      onClick={() => setFullscreenPhoto('OBS', true)}
+                      className={`px-1.5 py-0.5 rounded text-[7px] font-black uppercase ${state.fullscreenPhotoOBS ? 'bg-emerald-500 text-zinc-950' : (isDark ? 'bg-zinc-800 text-zinc-400' : 'bg-gray-100 text-gray-600')} disabled:opacity-35`}
+                    >
+                      Show
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFullscreenPhoto('OBS', false)}
+                      className={`px-1.5 py-0.5 rounded text-[7px] font-black uppercase ${!state.fullscreenPhotoOBS ? 'bg-zinc-700 text-white' : (isDark ? 'bg-zinc-800 text-zinc-400' : 'bg-gray-100 text-gray-600')}`}
+                    >
+                      Hide
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Auto Mode (10s SOLD Hold -> Cycle Purses / Top 5 / Squads every 10s) */}
+            <div className="pt-2 border-t border-white/5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[8px] font-black uppercase tracking-[0.18em] ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
+                  Auto Idle Showcase (10s)
+                </span>
+                <span className="text-[7px] font-bold text-zinc-500 uppercase">Purses • Top 5 • Squads</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => toggleAutoMode('PROJECTOR')}
+                  className={`py-1.5 px-2 rounded-lg text-[8px] font-black uppercase tracking-wider border flex items-center justify-center gap-1 transition-all ${
+                    state.autoModeProjector
+                      ? 'bg-amber-500 text-zinc-950 border-amber-400 shadow-sm'
+                      : (isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white' : 'bg-white border-gray-200 text-gray-500')
+                  }`}
+                >
+                  <Monitor className="w-3 h-3" /> Proj Auto: {state.autoModeProjector ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleAutoMode('OBS')}
+                  className={`py-1.5 px-2 rounded-lg text-[8px] font-black uppercase tracking-wider border flex items-center justify-center gap-1 transition-all ${
+                    state.autoModeOBS
+                      ? 'bg-amber-500 text-zinc-950 border-amber-400 shadow-sm'
+                      : (isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white' : 'bg-white border-gray-200 text-gray-500')
+                  }`}
+                >
+                  <Cast className="w-3 h-3" /> OBS Auto: {state.autoModeOBS ? 'ON' : 'OFF'}
+                </button>
+              </div>
+            </div>
+
+            {/* High-Bid Slide-In Purse Mini-Table (OBS) */}
+            <div className="pt-2 border-t border-white/5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[8px] font-black uppercase tracking-[0.18em] ${isDark ? 'text-pink-400' : 'text-pink-600'}`}>
+                  OBS High-Bid Purse Table
+                </span>
+                <button
+                  type="button"
+                  onClick={() => saveHighBidPurseConfig({ highBidPurseEnabled: state.highBidPurseEnabled === false ? true : false })}
+                  className={`px-2 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider border ${
+                    state.highBidPurseEnabled !== false
+                      ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                      : (isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-500' : 'bg-white border-gray-200 text-gray-500')
+                  }`}
+                >
+                  {state.highBidPurseEnabled !== false ? 'Enabled' : 'Disabled'}
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <div>
+                  <label className="block text-[7px] font-bold uppercase text-zinc-500 mb-0.5">Open &gt; ₹</label>
+                  <input
+                    type="number"
+                    value={highBidThresholdInput}
+                    onChange={(e) => setHighBidThresholdInput(e.target.value)}
+                    onBlur={() => saveHighBidPurseConfig()}
+                    className={`w-full border rounded-lg text-[9px] py-1 px-2 font-black tabular-nums outline-none ${isDark ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    title="Bid threshold above which mini purse table slides in"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[7px] font-bold uppercase text-zinc-500 mb-0.5">Close Sec</label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={30}
+                    value={highBidCloseSecInput}
+                    onChange={(e) => setHighBidCloseSecInput(e.target.value)}
+                    onBlur={() => saveHighBidPurseConfig()}
+                    className={`w-full border rounded-lg text-[9px] py-1 px-2 font-black tabular-nums outline-none ${isDark ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    title="Auto-close mini table after N seconds"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[7px] font-bold uppercase text-zinc-500 mb-0.5">Close ≥ ₹ (0=Off)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={highBidCloseAmountInput}
+                    onChange={(e) => setHighBidCloseAmountInput(e.target.value)}
+                    onBlur={() => saveHighBidPurseConfig()}
+                    className={`w-full border rounded-lg text-[9px] py-1 px-2 font-black tabular-nums outline-none ${isDark ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                    title="Optional upper bid amount where mini table closes immediately"
+                  />
+                </div>
               </div>
             </div>
           </div>

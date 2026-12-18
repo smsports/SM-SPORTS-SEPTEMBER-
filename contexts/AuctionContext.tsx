@@ -46,7 +46,16 @@ const initialState: AuctionState = {
     defaultRetentionDays: 30,
     spinWheelState: null,
     auctionType: 'BIDDING',
-    draftBoardState: null
+    draftBoardState: null,
+    fullscreenPhotoProjector: false,
+    fullscreenPhotoOBS: false,
+    autoModeProjector: false,
+    autoModeOBS: false,
+    highBidPurseEnabled: true,
+    highBidPurseThreshold: 30000,
+    highBidPurseCloseAfterSec: 8,
+    highBidPurseCloseAmount: 0,
+    lastSoldAt: null
 };
 
 export const AuctionContext = createContext<AuctionContextType | null>(null);
@@ -546,7 +555,8 @@ const addLog = async (log: Omit<AuctionLog, 'id'>) => {
                 transaction.update(auctionRef, { 
                     status: AuctionStatus.Sold, 
                     currentBid: finalPrice, 
-                    highestBidderId: finalTeam.id 
+                    highestBidderId: finalTeam.id,
+                    lastSoldAt: Date.now()
                 });
             });
         };
@@ -620,7 +630,7 @@ const addLog = async (log: Omit<AuctionLog, 'id'>) => {
         const player = state.players.find(p => String(p.id) === String(nextPlayerId));
         const startLog = { message: `Bidding started for ${player?.name}`, timestamp: Date.now(), type: 'SYSTEM' as const };
         await safeUpdateAuctionDoc(activeAuctionId, {
-            currentPlayerId: nextPlayerId, currentBid: 0, highestBidderId: null, status: AuctionStatus.InProgress, timer: 10
+            currentPlayerId: nextPlayerId, currentBid: 0, highestBidderId: null, status: AuctionStatus.InProgress, timer: 10, lastSoldAt: null
         }, db);
         await addLog(startLog);
         return true;
@@ -628,7 +638,7 @@ const addLog = async (log: Omit<AuctionLog, 'id'>) => {
 
     const undoPlayerSelection = async () => {
         if (!activeAuctionId) return;
-        await safeUpdateAuctionDoc(activeAuctionId, { currentPlayerId: null, currentBid: 0, highestBidderId: null, status: AuctionStatus.NotStarted }, db);
+        await safeUpdateAuctionDoc(activeAuctionId, { currentPlayerId: null, currentBid: 0, highestBidderId: null, status: AuctionStatus.NotStarted, lastSoldAt: null }, db);
     };
 
     const resetCurrentPlayer = async () => {
@@ -637,7 +647,8 @@ const addLog = async (log: Omit<AuctionLog, 'id'>) => {
             currentBid: 0, 
             highestBidderId: null, 
             timer: 10, 
-            status: AuctionStatus.InProgress 
+            status: AuctionStatus.InProgress,
+            lastSoldAt: null
         }, db);
     };
 
@@ -683,7 +694,8 @@ const addLog = async (log: Omit<AuctionLog, 'id'>) => {
                     currentPlayerId: null, 
                     currentBid: 0, 
                     highestBidderId: null, 
-                    timer: 0 
+                    timer: 0,
+                    lastSoldAt: null
                 }); 
             }
             await batch.commit();
