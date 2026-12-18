@@ -138,13 +138,181 @@ export const generateRegistrationStylePDF = async ({
             });
         }
 
-        const actualPlayersPerPage = playersPerPage === 'LIST' ? 14 : (playersPerPage as number);
+        const actualPlayersPerPage = playersPerPage === 'LIST' ? 13 : (playersPerPage as number);
 
         interface PDFPageData {
             category: string;
             players: RegistrationPdfRecord[];
             globalStartIndex: number;
         }
+
+        const buildListItemHtmlForMeasure = (
+            reg: RegistrationPdfRecord,
+            slNo: number,
+            playerNum: string | number,
+            showHeader: boolean,
+            currentGroup: string
+        ) => {
+            const showName = selectedFields.includes('fullName') || selectedFields.includes('name');
+            const showRole = selectedFields.includes('playerType') || selectedFields.includes('role');
+            const showTeam = selectedFields.includes('teamName') || selectedFields.includes('soldTo');
+            const showSoldPrice = selectedFields.includes('soldPrice');
+            const showPhotoCol = selectedFields.includes('profilePic') || selectedFields.includes('photoUrl');
+            const teamDisplay = reg.teamName || reg.soldTo || '';
+            const priceDisplay =
+                reg.soldPrice !== undefined && reg.soldPrice !== null && String(reg.soldPrice) !== ''
+                    ? (isNaN(Number(reg.soldPrice)) ? String(reg.soldPrice) : `₹${Number(reg.soldPrice).toLocaleString()}`)
+                    : '-';
+
+            const extraFields: { id: string; label: string; value: any }[] = [];
+            if (showTeam) extraFields.push({ id: 'teamName', label: 'Team', value: teamDisplay || '-' });
+            if (showSoldPrice) extraFields.push({ id: 'soldPrice', label: 'Sold Price', value: priceDisplay });
+            if (selectedFields.includes('category')) extraFields.push({ id: 'category', label: 'Category', value: reg.category });
+            if (selectedFields.includes('paymentStatus')) extraFields.push({ id: 'paymentStatus', label: 'Payment', value: reg.paymentSummary || reg.paymentStatus });
+            if (selectedFields.includes('isTraded')) extraFields.push({ id: 'isTraded', label: 'Traded', value: reg.isTraded ? 'YES' : 'NO' });
+            if (selectedFields.includes('jerseyName')) extraFields.push({ id: 'jerseyName', label: 'Jersey Name', value: reg.jerseyName });
+            if (selectedFields.includes('jerseyNumber')) extraFields.push({ id: 'jerseyNumber', label: 'Jersey No.', value: reg.jerseyNumber });
+            if (selectedFields.includes('jerseySize')) extraFields.push({ id: 'jerseySize', label: 'Jersey Size', value: reg.jerseySize });
+            (customFields || []).forEach((f) => {
+                if (selectedFields.includes(`cf_${f.id}`) || selectedFields.includes(f.id)) {
+                    extraFields.push({ id: `cf_${f.id}`, label: f.label, value: reg[f.id] });
+                }
+            });
+
+            const headerHtml = showHeader
+                ? `<div style="padding: 2mm 4mm; background: #3b82f6; border-radius: 1.5mm; font-size: 9pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; margin-bottom: 1mm; flex-shrink: 0; font-family: sans-serif;">${groupByField === 'team' ? 'Team' : 'Category'}: ${escapeHtml(currentGroup)}</div>`
+                : '';
+
+            const rowHtml = `
+                <div style="
+                    border: 1px solid #f1f5f9;
+                    border-radius: 2mm;
+                    padding: 1.6mm 3.5mm;
+                    display: flex;
+                    align-items: center;
+                    gap: 3mm;
+                    flex-shrink: 0;
+                    box-sizing: border-box;
+                    font-family: sans-serif;
+                ">
+                    <div style="font-size: 9pt; font-weight: 900; min-width: 9mm;">
+                        ${selectedFields.includes('playerNumber') ? `#${escapeHtml(playerNum)}` : `${slNo}.`}
+                    </div>
+                    ${showPhotoCol ? `<div style="width: 10mm; height: 10mm; flex-shrink: 0;"></div>` : ''}
+                    <div style="flex: 1; min-width: 0;">
+                        ${showName ? `<h3 style="margin: 0; font-size: 9.5pt; font-weight: 900; text-transform: uppercase; line-height: 1.2; padding: 0.5mm 0;">${escapeHtml(reg.fullName)}</h3>` : ''}
+                        <p style="margin: 0; font-size: 7pt; font-weight: 700;">
+                            ${[
+                                showRole ? escapeHtml(reg.playerType) : null,
+                                selectedFields.includes('mobile') ? escapeHtml(reg.mobile) : null,
+                                selectedFields.includes('dob') && reg.dob ? `DOB: ${escapeHtml(reg.dob)}` : null,
+                                selectedFields.includes('gender') && reg.gender ? escapeHtml(reg.gender) : null,
+                                selectedFields.includes('status') && reg.status ? escapeHtml(reg.status) : null,
+                            ].filter(Boolean).join(' • ')}
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 3mm; flex-wrap: wrap; justify-content: flex-end; max-width: 55%;">
+                        ${extraFields.map((field) => `
+                            <div style="text-align: right; min-width: 13mm;">
+                                <p style="margin: 0; font-size: 5pt; font-weight: 900; text-transform: uppercase;">${escapeHtml(field.label)}</p>
+                                <p style="margin: 0; font-size: 7.5pt; font-weight: 700;">${escapeHtml(field.value !== undefined && field.value !== null && String(field.value) !== '' ? field.value : '-')}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            return { headerHtml, rowHtml };
+        };
+
+        const packMeasuredListPages = (
+            items: { reg: RegistrationPdfRecord; globalIdx: number }[],
+            categoryLabel: string
+        ): PDFPageData[] => {
+            if (items.length === 0) return [];
+            const ruler = document.createElement('div');
+            ruler.style.height = '230mm';
+            ruler.style.position = 'absolute';
+            ruler.style.visibility = 'hidden';
+
+            const measureBox = document.createElement('div');
+            measureBox.style.width = '190mm';
+            measureBox.style.display = 'flex';
+            measureBox.style.flexDirection = 'column';
+            measureBox.style.gap = '1.5mm';
+            measureBox.style.boxSizing = 'border-box';
+            measureBox.style.fontFamily = 'sans-serif';
+            measureBox.style.visibility = 'hidden';
+
+            pdfContainer.appendChild(ruler);
+            pdfContainer.appendChild(measureBox);
+            const maxListPx = ruler.getBoundingClientRect().height || 869;
+
+            const result: PDFPageData[] = [];
+            let currentItems: { reg: RegistrationPdfRecord; globalIdx: number }[] = [];
+
+            for (const item of items) {
+                const grp = getGroupValue(item.reg);
+                const prevItem = currentItems.length > 0 ? currentItems[currentItems.length - 1] : null;
+                const prevGrp = prevItem ? getGroupValue(prevItem.reg) : null;
+                const showHeader = exportCategorizedPDF && grp !== prevGrp;
+                const slNo = item.globalIdx + 1;
+                const pNum =
+                    item.reg.playerNumber !== undefined && item.reg.playerNumber !== null && item.reg.playerNumber !== ''
+                        ? item.reg.playerNumber
+                        : slNo;
+
+                const { headerHtml, rowHtml } = buildListItemHtmlForMeasure(item.reg, slNo, pNum, showHeader, grp);
+                const addedNodes: Element[] = [];
+                if (headerHtml) {
+                    const tmpH = document.createElement('div');
+                    tmpH.innerHTML = headerHtml.trim();
+                    if (tmpH.firstElementChild) {
+                        measureBox.appendChild(tmpH.firstElementChild);
+                        addedNodes.push(measureBox.lastElementChild!);
+                    }
+                }
+                const tmpR = document.createElement('div');
+                tmpR.innerHTML = rowHtml.trim();
+                if (tmpR.firstElementChild) {
+                    measureBox.appendChild(tmpR.firstElementChild);
+                    addedNodes.push(measureBox.lastElementChild!);
+                }
+
+                if (measureBox.scrollHeight > maxListPx && currentItems.length > 0) {
+                    addedNodes.forEach((n) => n.remove());
+                    result.push({
+                        category: categoryLabel,
+                        players: currentItems.map((ci) => ci.reg),
+                        globalStartIndex: currentItems[0].globalIdx,
+                    });
+                    measureBox.innerHTML = '';
+                    currentItems = [item];
+
+                    const fresh = buildListItemHtmlForMeasure(item.reg, slNo, pNum, exportCategorizedPDF, grp);
+                    if (fresh.headerHtml) {
+                        const tmpH2 = document.createElement('div');
+                        tmpH2.innerHTML = fresh.headerHtml.trim();
+                        if (tmpH2.firstElementChild) measureBox.appendChild(tmpH2.firstElementChild);
+                    }
+                    const tmpR2 = document.createElement('div');
+                    tmpR2.innerHTML = fresh.rowHtml.trim();
+                    if (tmpR2.firstElementChild) measureBox.appendChild(tmpR2.firstElementChild);
+                } else {
+                    currentItems.push(item);
+                }
+            }
+
+            if (currentItems.length > 0) {
+                result.push({
+                    category: categoryLabel,
+                    players: currentItems.map((ci) => ci.reg),
+                    globalStartIndex: currentItems[0].globalIdx,
+                });
+            }
+
+            pdfContainer.innerHTML = '';
+            return result;
+        };
 
         const pagesToRender: PDFPageData[] = [];
         if (sortedRecords.length > 0) {
@@ -163,19 +331,30 @@ export const generateRegistrationStylePDF = async ({
 
                 categoriesInOrder.forEach((cat) => {
                     const catPlayers = groups[cat];
-                    const catPages = Math.ceil(catPlayers.length / actualPlayersPerPage);
-                    for (let i = 0; i < catPages; i++) {
-                        const chunk = catPlayers.slice(
-                            i * actualPlayersPerPage,
-                            (i + 1) * actualPlayersPerPage
-                        );
-                        pagesToRender.push({
-                            category: cat,
-                            players: chunk.map((cp) => cp.reg),
-                            globalStartIndex: chunk[0].globalIdx,
-                        });
+                    if (playersPerPage === 'LIST') {
+                        pagesToRender.push(...packMeasuredListPages(catPlayers, cat));
+                    } else {
+                        const catPages = Math.ceil(catPlayers.length / actualPlayersPerPage);
+                        for (let i = 0; i < catPages; i++) {
+                            const chunk = catPlayers.slice(
+                                i * actualPlayersPerPage,
+                                (i + 1) * actualPlayersPerPage
+                            );
+                            pagesToRender.push({
+                                category: cat,
+                                players: chunk.map((cp) => cp.reg),
+                                globalStartIndex: chunk[0].globalIdx,
+                            });
+                        }
                     }
                 });
+            } else if (playersPerPage === 'LIST') {
+                pagesToRender.push(
+                    ...packMeasuredListPages(
+                        sortedRecords.map((reg, idx) => ({ reg, globalIdx: idx })),
+                        'All'
+                    )
+                );
             } else {
                 const totalPages = Math.ceil(sortedRecords.length / actualPlayersPerPage);
                 for (let i = 0; i < totalPages; i++) {
@@ -322,13 +501,13 @@ export const generateRegistrationStylePDF = async ({
 
                     <!-- Players Grid -->
                     <div style="
-                        height: 238mm;
-                        max-height: 238mm;
+                        height: 236mm;
+                        max-height: 236mm;
                         display: ${playersPerPage === 'LIST' ? 'flex' : 'grid'};
                         ${playersPerPage === 'LIST' ? 'flex-direction: column;' : ''}
                         grid-template-columns: repeat(${gridCols}, 1fr);
                         grid-template-rows: ${gridRows};
-                        gap: 2mm;
+                        gap: ${playersPerPage === 'LIST' ? '1.5mm' : '2mm'};
                         align-content: start;
                         min-height: 0;
                         box-sizing: border-box;
@@ -378,11 +557,12 @@ export const generateRegistrationStylePDF = async ({
                                     background: ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.03)' : '#f9fafb'};
                                     border: 1px solid ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.1)' : '#f1f5f9'};
                                     border-radius: 2mm;
-                                    padding: 2mm 4mm;
+                                    padding: 1.6mm 3.5mm;
                                     display: flex;
                                     align-items: center;
                                     gap: 3mm;
-                                    margin-bottom: 1mm;
+                                    flex-shrink: 0;
+                                    box-sizing: border-box;
                                 ">
                                     <div style="font-size: 9pt; font-weight: 900; min-width: 9mm; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'};">
                                         ${selectedFields.includes('playerNumber') ? `#${escapeHtml(playerNum)}` : `${slNo}.`}
@@ -512,7 +692,7 @@ export const generateRegistrationStylePDF = async ({
 
                             return `
                                 ${showHeader ? `
-                                    <div style="grid-column: 1 / -1; padding: 2mm 4mm; background: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; color: ${pdfTheme === 'ADVAYA' ? '#000000' : '#ffffff'}; border-radius: 1.5mm; font-size: 9pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; margin-bottom: 2mm; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                    <div style="grid-column: 1 / -1; padding: 2mm 4mm; background: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; color: ${pdfTheme === 'ADVAYA' ? '#000000' : '#ffffff'}; border-radius: 1.5mm; font-size: 9pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; margin-bottom: ${isList ? '1mm' : '2mm'}; flex-shrink: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
                                         ${groupByField === 'team' ? 'Team' : 'Category'}: ${escapeHtml(currentGroup)}
                                     </div>
                                 ` : ''}
@@ -522,13 +702,13 @@ export const generateRegistrationStylePDF = async ({
                     </div>
 
                     <!-- Footer -->
-                    <div style="margin-top: 4mm; padding-top: 3mm; border-top: 1px solid ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.1)' : '#f1f5f9'}; display: flex; justify-content: space-between; align-items: center; opacity: 0.6; position: relative; z-index: 10;">
+                    <div style="margin-top: auto; padding-top: 2.5mm; border-top: 1px solid ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.1)' : '#f1f5f9'}; display: flex; justify-content: space-between; align-items: center; opacity: 0.6; position: relative; z-index: 10; flex-shrink: 0; height: 12mm; box-sizing: border-box;">
                         <div>
-                            <p style="font-size: 8pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">Generated by SM Sports Registry</p>
-                            <p style="font-size: 7pt; font-weight: 700; margin-top: 0.5mm;">Official Tournament Document • ${new Date().toLocaleDateString()}</p>
+                            <p style="font-size: 8pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin: 0;">Generated by SM Sports Registry</p>
+                            <p style="font-size: 7pt; font-weight: 700; margin: 0.5mm 0 0 0;">Official Tournament Document • ${new Date().toLocaleDateString()}</p>
                         </div>
                         <div style="text-align: right;">
-                            <p style="font-size: 9pt; font-weight: 900; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'};">PAGE ${pageIndex + 1} OF ${totalPages}</p>
+                            <p style="font-size: 9pt; font-weight: 900; margin: 0; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'};">PAGE ${pageIndex + 1} OF ${totalPages}</p>
                         </div>
                     </div>
                 </div>

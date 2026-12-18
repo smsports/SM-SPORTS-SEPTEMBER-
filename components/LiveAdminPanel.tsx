@@ -466,7 +466,7 @@ const LiveAdminPanel: React.FC = () => {
                       {/* Inline Form */}
                       <div>
                           <label className={`block text-[9px] uppercase font-black tracking-widest mb-1.5 ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Sold To Team</label>
-                          <div className={`grid grid-cols-2 gap-1.5 overflow-y-auto max-h-40 p-1.5 rounded-xl border ${isDark ? 'bg-zinc-900/50 border-accent/10' : 'bg-gray-50 border-blue-500/10'}`}>
+                          <div className={`grid grid-cols-2 gap-1.5 overflow-y-auto max-h-64 p-1.5 rounded-xl border ${isDark ? 'bg-zinc-900/50 border-accent/10' : 'bg-gray-50 border-blue-500/10'}`}>
                               {teams.map(t => (
                                   <button 
                                     key={t.id}
@@ -515,38 +515,38 @@ const LiveAdminPanel: React.FC = () => {
           }
 
           return (
-              <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                       <button 
                         onClick={handleSellClick}
                         disabled={isProcessing || !hasPaidPlan}
-                        className={`flex flex-col items-center justify-center font-black py-5 px-2 rounded-2xl transition-all shadow-xl active:scale-95 ${isDark 
-                            ? 'bg-green-500 text-black hover:bg-white shadow-green-500/10' 
-                            : 'bg-green-600 text-white hover:bg-green-700 shadow-green-600/10'} 
+                        className={`flex items-center justify-center gap-2 font-black py-3 px-3 rounded-xl transition-all shadow-lg active:scale-95 ${isDark 
+                            ? 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400 shadow-emerald-500/15' 
+                            : 'bg-green-600 text-white hover:bg-green-700 shadow-green-600/15'} 
                             disabled:bg-zinc-800 disabled:text-zinc-600 disabled:cursor-not-allowed`}
                       >
-                          {isProcessing ? <Loader2 className="mb-1 h-6 w-6 animate-spin"/> : <Check className="mb-1 h-6 w-6"/>}
-                          <span className="text-[10px] uppercase tracking-[0.2em]">{isProcessing ? 'SELLING...' : 'SOLD'}</span>
+                          {isProcessing ? <Loader2 className="h-4 w-4 animate-spin"/> : <Check className="h-4 w-4 stroke-[2.5]"/>}
+                          <span className="text-xs uppercase tracking-[0.18em]">{isProcessing ? 'SELLING...' : 'SOLD'}</span>
                       </button>
                       <button 
                         onClick={handlePass}
                         disabled={isProcessing || !hasPaidPlan}
-                        className={`flex flex-col items-center justify-center font-black py-5 px-2 rounded-2xl transition-all shadow-xl active:scale-95 ${isDark 
-                            ? 'bg-red-500 text-white hover:bg-white hover:text-black shadow-red-500/10' 
-                            : 'bg-red-600 text-white hover:bg-red-700 shadow-red-600/10'} 
+                        className={`flex items-center justify-center gap-2 font-black py-3 px-3 rounded-xl transition-all shadow-lg active:scale-95 ${isDark 
+                            ? 'bg-red-500 text-white hover:bg-red-400 shadow-red-500/15' 
+                            : 'bg-red-600 text-white hover:bg-red-700 shadow-red-600/15'} 
                             disabled:bg-zinc-800 disabled:text-zinc-600 disabled:cursor-not-allowed`}
                       >
-                          {isProcessing ? <Loader2 className="mb-1 h-6 w-6 animate-spin"/> : <X className="mb-1 h-6 w-6"/>}
-                          <span className="text-[10px] uppercase tracking-[0.2em]">UNSOLD</span>
+                          {isProcessing ? <Loader2 className="h-4 w-4 animate-spin"/> : <X className="h-4 w-4 stroke-[2.5]"/>}
+                          <span className="text-xs uppercase tracking-[0.18em]">UNSOLD</span>
                       </button>
                   </div>
                   {/* Inline Cancel / Change Player Button */}
                   <button 
                     onClick={handleCancelSelection} 
                     disabled={isProcessing}
-                    className={`w-full flex items-center justify-center font-black py-3 rounded-xl text-[9px] uppercase tracking-[0.2em] transition-all shadow-md active:scale-95 ${isDark ? 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                    className={`w-full flex items-center justify-center font-black py-2 rounded-xl text-[9px] uppercase tracking-[0.2em] transition-all shadow-sm active:scale-95 ${isDark ? 'bg-zinc-800/90 text-zinc-300 hover:bg-zinc-700 hover:text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                   >
-                      <Undo2 className="w-4 h-4 mr-2" /> Change Player / Cancel Round
+                      <Undo2 className="w-3.5 h-3.5 mr-2" /> Change Player / Cancel Round
                   </button>
               </div>
           );
@@ -653,25 +653,39 @@ const LiveAdminPanel: React.FC = () => {
       );
   }
 
-  // --- RENDER QUICK BID BUTTONS (Inline Grid) ---
+  // --- RENDER QUICK BID BUTTONS (Full-Frame Aligned Grid) ---
   const renderQuickBidButtons = () => {
         if (!isRoundActive || isSellingMode || !hasPaidPlan) return null;
 
+        const gridColumnsClass = teams.length > 16 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2';
+        const buttonDensityClass =
+            teams.length <= 8
+                ? 'min-h-[64px] px-3 py-3'
+                : teams.length <= 12
+                ? 'min-h-[58px] px-3 py-2.5'
+                : 'min-h-[50px] px-2.5 py-2';
+
         return (
-            <div className="mb-2">
-                <h3 className={`text-[9px] font-black uppercase tracking-[0.25em] mb-1.5 flex items-center justify-between ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-                    <span className="flex items-center"><Zap className={`w-3 h-3 mr-1.5 ${isDark ? 'text-accent' : 'text-blue-600'}`} /> Quick Bids (Next: ₹{nextBid})</span>
-                    <span className={`text-[8px] font-black uppercase tracking-wider ${isDark ? 'text-accent' : 'text-blue-600'}`}>{teams.length} Teams</span>
-                </h3>
-                <div className="grid grid-cols-2 gap-1.5 max-h-[190px] 2xl:max-h-[250px] overflow-y-auto custom-scrollbar p-0.5">
+            <div className="flex-1 min-h-0 flex flex-col">
+                <div className={`text-[10px] font-black uppercase tracking-[0.2em] mb-2 flex items-center justify-between shrink-0 ${isDark ? 'text-zinc-300' : 'text-gray-600'}`}>
+                    <span className="flex items-center gap-1.5">
+                        <Zap className={`w-3.5 h-3.5 ${isDark ? 'text-amber-400' : 'text-blue-600'}`} />
+                        <span>Quick Bids</span>
+                        <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>·</span>
+                        <span className={`tabular-nums ${isDark ? 'text-emerald-400' : 'text-blue-600'}`}>Next ₹{nextBid}</span>
+                    </span>
+                    <span className={`text-[9px] font-bold uppercase tracking-wider tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{teams.length} Teams</span>
+                </div>
+                <div className={`grid ${gridColumnsClass} gap-2 content-start flex-1 min-h-0`}>
                     {teams.map(team => {
                         let allowed = true;
                         let reason = '';
+                        const isLeading = state.highestBidder?.id === team.id;
                         const maxBidResult = currentPlayer ? calculateMaxBid(team, state, currentPlayer) : null;
                         const maxPossibleBid = maxBidResult ? (state.unlimitedPurse ? team.budget : Math.max(0, Math.floor(maxBidResult.maxBid))) : team.budget;
 
                         if (team.budget < nextBid) { allowed = false; reason = 'NO FUNDS'; }
-                        else if (state.highestBidder?.id === team.id) { allowed = false; reason = 'LEADING'; }
+                        else if (isLeading) { allowed = false; reason = 'LEADING'; }
                         else if ((team.players || []).length >= (maxPlayersPerTeam || 25)) { allowed = false; reason = 'FULL'; }
                         else if (currentPlayer) {
                             if (currentPlayer.category) {
@@ -694,39 +708,55 @@ const LiveAdminPanel: React.FC = () => {
                         return (
                             <button
                                 key={team.id}
+                                type="button"
                                 onClick={() => handleQuickBid(team.id)}
                                 disabled={!allowed || isProcessing}
                                 className={`
-                                    flex items-center justify-between px-2.5 py-2.5 rounded-xl border-2 text-left transition-all relative group shadow-sm
-                                    ${allowed 
-                                        ? (isDark ? 'bg-zinc-900/50 border-accent/10 hover:border-accent hover:bg-accent/5 active:scale-95' : 'bg-white border-blue-500/10 hover:border-blue-600 hover:bg-blue-50 active:scale-95') 
-                                        : (isDark ? 'bg-zinc-800 border-transparent opacity-40 cursor-not-allowed' : 'bg-gray-100 border-transparent opacity-60 cursor-not-allowed')}
+                                    h-full ${buttonDensityClass} flex items-center justify-between gap-2 rounded-xl border text-left transition-all duration-150 relative group shadow-sm
+                                    ${allowed
+                                        ? (isDark
+                                            ? 'bg-zinc-900/90 border-zinc-700/70 hover:border-emerald-400 hover:bg-emerald-950/30 active:scale-[0.98]'
+                                            : 'bg-white border-gray-200 hover:border-blue-600 hover:bg-blue-50/70 active:scale-[0.98]')
+                                        : isLeading
+                                            ? (isDark
+                                                ? 'bg-amber-500/15 border-amber-400/70 cursor-default shadow-amber-500/10'
+                                                : 'bg-amber-50 border-amber-400 cursor-default shadow-amber-500/10')
+                                            : (isDark
+                                                ? 'bg-zinc-900/40 border-zinc-800/60 opacity-45 cursor-not-allowed'
+                                                : 'bg-gray-100 border-gray-200 opacity-55 cursor-not-allowed')}
                                 `}
                             >
                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                    <div className={`w-7 h-7 rounded-lg border p-0.5 shadow-inner flex items-center justify-center shrink-0 ${isDark ? 'bg-black border-accent/20' : 'bg-gray-50 border-blue-500/20'}`}>
+                                    <div className={`w-8 h-8 rounded-lg border p-0.5 shadow-inner flex items-center justify-center shrink-0 ${isDark ? 'bg-black/80 border-zinc-700' : 'bg-gray-50 border-gray-200'}`}>
                                         {team.logoUrl ? (
-                                            <MediaImage src={team.logoUrl} className="max-w-full max-h-full object-contain" alt="" />
+                                            <MediaImage src={team.logoUrl} className="max-w-full max-h-full object-contain" alt={team.name} />
                                         ) : (
-                                            <span className={`text-[10px] font-black ${isDark ? 'text-accent' : 'text-blue-600'}`}>{team.name.charAt(0)}</span>
+                                            <span className={`text-xs font-black ${isDark ? 'text-amber-400' : 'text-blue-600'}`}>{team.name.charAt(0)}</span>
                                         )}
                                     </div>
-                                    <div className="flex flex-col min-w-0">
-                                        <span className={`text-[10px] font-black uppercase tracking-tighter truncate leading-none ${isDark ? 'text-white' : 'text-gray-900'}`}>{team.name}</span>
-                                        <div className="flex items-center gap-1.5 mt-1">
-                                            <span className={`text-[8px] font-black tabular-nums leading-none ${isDark ? 'text-zinc-650' : 'text-gray-400'}`}>₹{team.budget}</span>
-                                            <span className={`text-[8px] font-black leading-none px-1 rounded-sm ${isDark ? 'bg-accent/15 text-accent' : 'bg-blue-100 text-blue-700'}`}>
-                                                Max: ₹{maxPossibleBid}
+                                    <div className="flex flex-col min-w-0 flex-1">
+                                        <span className={`text-[11px] font-black uppercase tracking-tight truncate leading-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>{team.name}</span>
+                                        <div className="flex items-center gap-1.5 mt-0.5 text-[10px] font-bold tabular-nums leading-none">
+                                            <span className={`${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>₹{team.budget}</span>
+                                            <span aria-hidden="true" className={`${isDark ? 'text-zinc-600' : 'text-gray-300'}`}>·</span>
+                                            <span className={`${isDark ? 'text-amber-300/90' : 'text-blue-700'}`}>
+                                                Max ₹{maxPossibleBid}
                                             </span>
                                         </div>
                                     </div>
                                 </div>
                                 
-                                <div className="flex-shrink-0 ml-1.5">
-                                    {!allowed ? (
-                                        <span className={`text-[7px] font-black uppercase tracking-widest px-1 py-0.5 rounded ${isDark ? 'bg-red-900/30 text-red-400' : 'bg-red-50 text-red-600'}`}>{reason}</span>
+                                <div className="shrink-0">
+                                    {isLeading ? (
+                                        <span className={`inline-flex items-center justify-center min-w-[52px] text-[9px] font-black uppercase tracking-wider px-2 py-1.5 rounded-lg border ${isDark ? 'bg-amber-400 text-zinc-950 border-amber-300' : 'bg-amber-500 text-white border-amber-500'}`}>
+                                            LEAD
+                                        </span>
+                                    ) : !allowed ? (
+                                        <span className={`inline-flex items-center justify-center text-[8px] font-black uppercase tracking-wider px-1.5 py-1 rounded-md ${isDark ? 'bg-red-950/60 text-red-300 border border-red-500/20' : 'bg-red-50 text-red-600 border border-red-200'}`}>
+                                            {reason}
+                                        </span>
                                     ) : (
-                                        <span className={`text-[9px] font-black tabular-nums px-1.5 py-1 rounded-lg transition-colors ${isDark ? 'bg-accent/10 text-accent group-hover:bg-accent group-hover:text-zinc-950' : 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white'}`}>
+                                        <span className={`inline-flex items-center justify-center min-w-[46px] text-[11px] font-black tabular-nums px-2.5 py-1.5 rounded-lg border transition-colors ${isDark ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 group-hover:bg-emerald-500 group-hover:text-zinc-950 group-hover:border-emerald-400' : 'bg-blue-50 border-blue-200 text-blue-700 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600'}`}>
                                             +{nextBid}
                                         </span>
                                     )}
@@ -929,7 +959,7 @@ const LiveAdminPanel: React.FC = () => {
 
       {/* MAIN TAB CONTENT */}
       {panelView === 'BIDDING' && (
-        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 flex flex-col justify-between space-y-2">
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 flex flex-col gap-2.5">
           <div className="space-y-2 shrink-0">
             {/* Quick 1-click View Override Bar on Projector/OBS */}
             <div className={`flex items-center justify-between px-2 py-1 rounded-xl border ${isDark ? 'bg-zinc-900/50 border-accent/10' : 'bg-gray-50 border-blue-500/10'}`}>
@@ -975,15 +1005,17 @@ const LiveAdminPanel: React.FC = () => {
             <div className="shrink-0">
               {getControlButtons()}
             </div>
-
-            {/* QUICK BIDS */}
-            <div className="shrink-0">
-              {renderQuickBidButtons()}
-            </div>
           </div>
 
+          {/* QUICK BIDS: expands to use all remaining frame space */}
+          {isRoundActive && !isSellingMode && hasPaidPlan && (
+            <div className="flex-1 min-h-0 flex flex-col">
+              {renderQuickBidButtons()}
+            </div>
+          )}
+
           {/* BOTTOM BAR: SELECTION MODE & RESETS */}
-          <div className="pt-1.5 border-t space-y-1.5 shrink-0 border-white/5">
+          <div className="mt-auto pt-1.5 border-t space-y-1.5 shrink-0 border-white/5">
             <div className={`rounded-xl p-1.5 flex justify-between items-center border ${isDark ? 'bg-primary/40 border-accent/10' : 'bg-gray-50 border-blue-500/10'}`}>
               <span className={`text-[8px] font-black uppercase tracking-widest ml-1 ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Selection Mode</span>
               <div className={`flex p-0.5 rounded-lg border ${isDark ? 'bg-zinc-900 border-accent/10' : 'bg-white border-blue-500/10'}`}>
@@ -1039,15 +1071,15 @@ const LiveAdminPanel: React.FC = () => {
             <div>
               <label className={`block text-[8px] uppercase font-black tracking-[0.2em] mb-1 ${isDark ? 'text-zinc-600' : 'text-gray-400'}`}>Projector Theme</label>
               <div className={`flex flex-wrap gap-1 p-1 rounded-lg border ${isDark ? 'bg-zinc-900 border-accent/10' : 'bg-white border-blue-500/10'}`}>
-                {['STANDARD', 'IPL', 'MODERN', 'ADVAYA', 'NEON', 'FUTURISTIC'].map(l => (
+                {['STANDARD', 'IPL', 'IPL_2027', 'MODERN', 'ADVAYA', 'NEON', 'FUTURISTIC'].map(l => (
                   <button
                     key={l}
                     onClick={() => updateTheme('PROJECTOR', l)}
-                    className={`flex-1 min-w-[45px] px-1.5 py-1 rounded-md text-[7px] font-black uppercase tracking-tighter transition-all ${state.projectorLayout === l
-                        ? getPillHighlighterStyle()
+                    className={`flex-1 min-w-[58px] px-2 py-1 rounded-md text-[7px] font-black uppercase tracking-tight transition-all ${state.projectorLayout === l
+                        ? (l === 'IPL_2027' ? 'bg-gradient-to-r from-[#d6006b] to-[#005be0] text-white shadow-sm' : getPillHighlighterStyle())
                         : (isDark ? 'text-zinc-500 hover:text-white' : 'text-gray-400 hover:text-blue-600')}`}
                   >
-                    {l.slice(0, 4)}
+                    {l === 'IPL_2027' ? 'IPL 2027' : l}
                   </button>
                 ))}
               </div>
@@ -1056,16 +1088,22 @@ const LiveAdminPanel: React.FC = () => {
             <div>
               <label className={`block text-[8px] uppercase font-black tracking-[0.2em] mb-1 ${isDark ? 'text-zinc-600' : 'text-gray-400'}`}>OBS Theme</label>
               <div className={`flex flex-wrap gap-1 p-1 rounded-lg border ${isDark ? 'bg-zinc-900 border-accent/10' : 'bg-white border-blue-500/10'}`}>
-                {['STANDARD', 'EMERALD_GOLD', 'ADVAYA', 'MINIMAL', 'VERTICAL'].map(l => (
+                {['STANDARD', 'EMERALD_GOLD', 'IPL_2027', 'ADVAYA', 'MINIMAL', 'VERTICAL'].map(l => (
                   <button
                     key={l}
                     onClick={() => updateTheme('OBS', l)}
                     className={`flex-1 min-w-[55px] px-1.5 py-1 rounded-md text-[7px] font-black uppercase tracking-tight transition-all border
                       ${state.obsLayout === l
-                        ? l === 'STANDARD' ? 'bg-[#2A0A5E] border-[#00E5FF] text-white shadow-sm' : l === 'EMERALD_GOLD' ? 'bg-emerald-600 border-emerald-400 text-white shadow-sm' : 'bg-accent border-accent text-primary'
+                        ? l === 'STANDARD'
+                          ? 'bg-[#2A0A5E] border-[#00E5FF] text-white shadow-sm'
+                          : l === 'EMERALD_GOLD'
+                          ? 'bg-emerald-600 border-emerald-400 text-white shadow-sm'
+                          : l === 'IPL_2027'
+                          ? 'bg-gradient-to-r from-[#d6006b] to-[#005be0] border-[#00f0ff] text-white shadow-sm'
+                          : 'bg-accent border-accent text-primary'
                         : (isDark ? 'bg-zinc-900/40 border-transparent text-zinc-500 hover:text-white' : 'bg-white border-gray-150 text-gray-400 hover:text-blue-600')}`}
                   >
-                    {l === 'STANDARD' ? '💜 Purple' : l === 'EMERALD_GOLD' ? '💚 Green' : l.replace('_', ' ')}
+                    {l === 'STANDARD' ? '💜 Purple' : l === 'EMERALD_GOLD' ? '💚 Green' : l === 'IPL_2027' ? '🏏 IPL 2027' : l.replace('_', ' ')}
                   </button>
                 ))}
               </div>

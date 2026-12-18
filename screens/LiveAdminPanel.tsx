@@ -811,17 +811,17 @@ const LiveAdminPanel: React.FC = () => {
                   <div className="space-y-2">
                       <span className="text-[9px] font-black text-gray-500 uppercase tracking-[0.2em] px-1">Projector Theme</span>
                       <div className="flex flex-wrap gap-1.5">
-                          {['STANDARD', 'IPL', 'MODERN', 'ADVAYA', 'FUTURISTIC', 'NEON'].map(l => (
+                          {['STANDARD', 'IPL', 'IPL_2027', 'MODERN', 'ADVAYA', 'FUTURISTIC', 'NEON'].map(l => (
                               <button
                                 key={l}
                                 onClick={() => updateTheme('PROJECTOR', l as ProjectorLayout)}
                                 className={`px-2 py-1.5 rounded-lg text-[8px] font-black uppercase tracking-widest transition-all border
                                     ${state.projectorLayout === l 
-                                        ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-500/20' 
+                                        ? (l === 'IPL_2027' ? 'bg-gradient-to-r from-[#d6006b] to-[#005be0] border-[#00f0ff] text-white shadow-lg shadow-[#d6006b]/25' : 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-500/20')
                                         : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-zinc-700'}
                                 `}
                               >
-                                  {l}
+                                  {l === 'IPL_2027' ? 'IPL 2027' : l}
                               </button>
                           ))}
                       </div>
@@ -829,17 +829,17 @@ const LiveAdminPanel: React.FC = () => {
                                   <div className="space-y-2">
                       <span className="text-[9px] font-black text-gray-500 uppercase tracking-[0.2em] px-1">OBS Overlay Theme</span>
                       <div className="flex flex-wrap gap-1.5">
-                          {['STANDARD', 'EMERALD_GOLD', 'ADVAYA', 'MINIMAL', 'VERTICAL'].map(l => (
+                          {['STANDARD', 'EMERALD_GOLD', 'IPL_2027', 'ADVAYA', 'MINIMAL', 'VERTICAL'].map(l => (
                               <button
                                 key={l}
                                 onClick={() => updateTheme('OBS', l as OBSLayout)}
                                 className={`px-2 py-1.5 rounded-lg text-[8px] font-black uppercase tracking-widest transition-all border
                                     ${state.obsLayout === l 
-                                        ? l === 'STANDARD' ? 'bg-[#2A0A5E] border-[#00E5FF] text-white shadow-lg shadow-[#00E5FF]/20' : l === 'EMERALD_GOLD' ? 'bg-emerald-600 border-emerald-400 text-white shadow-lg shadow-emerald-500/20' : 'bg-green-600 border-green-400 text-white shadow-lg shadow-green-500/20' 
+                                        ? l === 'STANDARD' ? 'bg-[#2A0A5E] border-[#00E5FF] text-white shadow-lg shadow-[#00E5FF]/20' : l === 'EMERALD_GOLD' ? 'bg-emerald-600 border-emerald-400 text-white shadow-lg shadow-emerald-500/20' : l === 'IPL_2027' ? 'bg-gradient-to-r from-[#d6006b] to-[#005be0] border-[#00f0ff] text-white shadow-lg shadow-[#d6006b]/25' : 'bg-green-600 border-green-400 text-white shadow-lg shadow-green-500/20' 
                                         : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-zinc-700'}
                                 `}
                               >
-                                  {l === 'STANDARD' ? '💜 Purple (Standard)' : l === 'EMERALD_GOLD' ? '💚 Green (Emerald Gold)' : l.replace('_', ' ')}
+                                  {l === 'STANDARD' ? '💜 Purple (Standard)' : l === 'EMERALD_GOLD' ? '💚 Green (Emerald Gold)' : l === 'IPL_2027' ? '🏏 IPL 2027' : l.replace('_', ' ')}
                               </button>
                           ))}
                       </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuction } from '../hooks/useAuction';
 import { SpinWheelItem, SpinWheelState } from '../types';
 import confetti from 'canvas-confetti';
@@ -35,6 +35,23 @@ export const SpinWheelBroadcastOverlay: React.FC<Props> = ({ target }) => {
   const isSpinning = Boolean(wheelState?.isSpinning);
   const winner = wheelState?.winner || null;
   const showWinnerPopup = Boolean(wheelState?.showWinnerPopup && winner);
+
+  const resolvedWinnerLogo = useMemo(() => {
+    if (!winner) return '';
+    if (winner.type === 'TEAM') {
+      const matched = state.teams.find(
+        t => String(t.id) === String(winner.id) || (winner.name && t.name.trim().toLowerCase() === winner.name.trim().toLowerCase())
+      );
+      return matched?.logoUrl || winner.logoUrl || '';
+    }
+    if (winner.type === 'PLAYER') {
+      const matched = state.players.find(
+        p => String(p.id) === String(winner.id) || (winner.name && p.name.trim().toLowerCase() === winner.name.trim().toLowerCase())
+      );
+      return matched?.photoUrl || winner.logoUrl || '';
+    }
+    return winner.logoUrl || '';
+  }, [winner, state.teams, state.players]);
 
   // Trigger confetti when winner popup appears on broadcast
   useEffect(() => {
@@ -279,11 +296,18 @@ export const SpinWheelBroadcastOverlay: React.FC<Props> = ({ target }) => {
               {/* Winner Visual */}
               {winner.type === 'TEAM' ? (
                 <div className="flex flex-col items-center">
-                  <div className="w-40 h-40 md:w-48 md:h-48 rounded-[2.5rem] bg-zinc-900/90 border-4 border-amber-500 p-4 shadow-[0_0_50px_rgba(245,158,11,0.4)] flex items-center justify-center mb-6 overflow-hidden">
-                    {winner.logoUrl ? (
-                      <MediaImage src={winner.logoUrl} alt={winner.name} className="max-w-full max-h-full object-contain drop-shadow-xl" />
+                  <div className="w-44 h-44 md:w-52 md:h-52 rounded-[2.5rem] bg-white border-4 border-amber-500 p-4 shadow-[0_0_50px_rgba(245,158,11,0.45)] flex items-center justify-center mb-6 overflow-hidden">
+                    {resolvedWinnerLogo ? (
+                      <MediaImage
+                        src={resolvedWinnerLogo}
+                        alt={winner.name}
+                        highRes
+                        loading="eager"
+                        className="w-full h-full object-contain drop-shadow-xl"
+                        fallbackElement={<Trophy className="w-20 h-20 text-amber-500" />}
+                      />
                     ) : (
-                      <Trophy className="w-20 h-20 text-amber-400" />
+                      <Trophy className="w-20 h-20 text-amber-500" />
                     )}
                   </div>
                   <h3 className="text-xs font-black uppercase tracking-[0.35em] text-amber-400/80 mb-1">
@@ -300,9 +324,16 @@ export const SpinWheelBroadcastOverlay: React.FC<Props> = ({ target }) => {
                 </div>
               ) : winner.type === 'PLAYER' ? (
                 <div className="flex flex-col items-center">
-                  <div className="w-40 h-40 md:w-48 md:h-48 rounded-[2.5rem] bg-zinc-900/90 border-4 border-amber-500 p-2 shadow-[0_0_50px_rgba(245,158,11,0.4)] flex items-center justify-center mb-6 overflow-hidden">
-                    {winner.logoUrl ? (
-                      <MediaImage src={winner.logoUrl} alt={winner.name} className="w-full h-full object-cover rounded-[2rem]" />
+                  <div className="w-44 h-44 md:w-52 md:h-52 rounded-[2.5rem] bg-zinc-900 border-4 border-amber-500 p-2 shadow-[0_0_50px_rgba(245,158,11,0.4)] flex items-center justify-center mb-6 overflow-hidden">
+                    {resolvedWinnerLogo ? (
+                      <MediaImage
+                        src={resolvedWinnerLogo}
+                        alt={winner.name}
+                        highRes
+                        loading="eager"
+                        className="w-full h-full object-cover object-top rounded-[2rem]"
+                        fallbackElement={<User className="w-20 h-20 text-amber-400" />}
+                      />
                     ) : (
                       <User className="w-20 h-20 text-amber-400" />
                     )}

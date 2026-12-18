@@ -195,8 +195,8 @@ export interface SponsorConfig {
     loopInterval: number; // seconds
 }
 
-export type ProjectorLayout = 'STANDARD' | 'IPL' | 'MODERN' | 'ADVAYA' | 'NEON' | 'FUTURISTIC';
-export type OBSLayout = 'STANDARD' | 'EMERALD_GOLD' | 'MINIMAL' | 'VERTICAL' | 'ADVAYA' | 'IPL';
+export type ProjectorLayout = 'STANDARD' | 'IPL' | 'IPL_2027' | 'MODERN' | 'ADVAYA' | 'NEON' | 'FUTURISTIC';
+export type OBSLayout = 'STANDARD' | 'EMERALD_GOLD' | 'MINIMAL' | 'VERTICAL' | 'ADVAYA' | 'IPL' | 'IPL_2027';
 
 export type AdminViewType = 'SQUAD' | 'PURSES' | 'UNSOLD' | 'SOLD' | 'TOP_BUY' | 'TOP_5' | 'TRADING' | 'NONE';
 
@@ -255,6 +255,8 @@ export interface AuctionState {
   playerSelectionMode: 'MANUAL' | 'AUTO';
   auctionLogoUrl?: string;
   tournamentName?: string;
+  fullTournamentName?: string;
+  season?: string;
   sport?: string;
   sponsors: Sponsor[];
   sponsorConfig: SponsorConfig;

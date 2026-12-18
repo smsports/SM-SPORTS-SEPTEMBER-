@@ -34,6 +34,11 @@ const Marquee = React.memo(({ content, show, layout }: { content: string[], show
         borderClass = "border-t-2 border-yellow-500 shadow-[0_-5px_20px_rgba(234,179,8,0.4)]";
         iconColor = "text-yellow-500 glow-text-gold";
     }
+    if (layout === 'IPL_2027') {
+        bgClass = "bg-[#001f66]";
+        borderClass = "border-t-2 border-[#dce4f0] shadow-[0_-6px_25px_rgba(0,0,0,0.65)]";
+        iconColor = "text-[#ff2e93]";
+    }
 
     return (
           <div className={`fixed bottom-0 left-0 w-full ${bgClass} text-white py-2 overflow-hidden whitespace-nowrap z-50 shadow-2xl ${borderClass}`}>
@@ -96,6 +101,105 @@ const IplRotatingRings = () => (
     </div>
 );
 
+const formatIpl2027Amount = (amount: number): string => {
+    const val = Number(amount) || 0;
+    if (val >= 10000000) return `₹ ${(val / 10000000).toFixed(2)} Cr`;
+    if (val >= 100000) return `₹ ${(val / 100000).toFixed(val % 100000 === 0 ? 0 : 2)} L`;
+    return `₹ ${val.toLocaleString()}`;
+};
+
+const IPL2027_TEXT_3D: React.CSSProperties = {
+    textShadow: '0 2px 0 #1e293b, 0 4px 0 #091229, 0 6px 14px rgba(0, 0, 0, 0.85)',
+};
+
+const getFitTeamTextClass = (name: string, scale: 'lg' | 'md' | 'sm' = 'lg'): string => {
+    const len = (name || '').trim().length;
+    if (scale === 'lg') {
+        if (len <= 14) return 'text-3xl md:text-4xl lg:text-5xl';
+        if (len <= 22) return 'text-2xl md:text-3xl lg:text-4xl';
+        if (len <= 32) return 'text-xl md:text-2xl lg:text-3xl';
+        return 'text-lg md:text-xl lg:text-2xl';
+    }
+    if (scale === 'md') {
+        if (len <= 14) return 'text-lg md:text-xl lg:text-2xl';
+        if (len <= 22) return 'text-base md:text-lg lg:text-xl';
+        return 'text-sm md:text-base lg:text-lg';
+    }
+    if (len <= 14) return 'text-xs md:text-sm';
+    if (len <= 22) return 'text-[11px] md:text-xs';
+    return 'text-[10px] md:text-[11px]';
+};
+
+const Ipl2027Backdrop = () => (
+    <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none bg-[#002b80]">
+        {/* Solid Architectural Diagonal Broadcast Ribbons (No Gradients) */}
+        <div className="absolute -inset-y-32 left-[14%] w-[26%] bg-[#00369e]/75 -rotate-[22deg]" />
+        <div className="absolute -inset-y-32 left-[46%] w-[22%] bg-[#0044b5]/65 -rotate-[22deg]" />
+        <div className="absolute -inset-y-32 right-[4%] w-[14%] bg-[#002266]/70 -rotate-[22deg]" />
+
+        {/* Left Edge Concentric Solid Rings */}
+        <div className="absolute -left-24 top-[22%] w-64 h-64 rounded-full border-[14px] border-[#00c8ff]/40">
+            <div className="absolute inset-5 rounded-full border-[10px] border-[#001d5c] bg-[#002266]" />
+            <div className="absolute inset-11 rounded-full border-[4px] border-[#d10066]/55" />
+        </div>
+
+        {/* Bottom-Right Subtle Ring Accent */}
+        <div className="hidden md:block absolute right-20 top-[50%] w-12 h-12 rounded-full border-4 border-[#00d9ff]/40" />
+
+        {/* Dotted Halftone Arcs matching IPL 2027 Broadcast Graphic */}
+        <svg className="absolute inset-0 w-full h-full opacity-75" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+            <circle cx="1760" cy="40" r="310" fill="none" stroke="#00e5ff" strokeWidth="3.5" strokeDasharray="1 18" strokeLinecap="round" opacity="0.45" />
+            <circle cx="1760" cy="40" r="355" fill="none" stroke="#dce4f0" strokeWidth="3" strokeDasharray="1 20" strokeLinecap="round" opacity="0.3" />
+            <circle cx="1760" cy="40" r="400" fill="none" stroke="#00e5ff" strokeWidth="2.5" strokeDasharray="1 22" strokeLinecap="round" opacity="0.22" />
+
+            <circle cx="1870" cy="1020" r="240" fill="none" stroke="#00e5ff" strokeWidth="5" strokeDasharray="1 22" strokeLinecap="round" opacity="0.55" />
+            <circle cx="1870" cy="1020" r="295" fill="none" stroke="#dce4f0" strokeWidth="4" strokeDasharray="1 24" strokeLinecap="round" opacity="0.35" />
+            <circle cx="1870" cy="1020" r="350" fill="none" stroke="#00e5ff" strokeWidth="3" strokeDasharray="1 26" strokeLinecap="round" opacity="0.22" />
+        </svg>
+    </div>
+);
+
+const Ipl2027Badge = ({
+    logoUrl,
+    sizeClass = 'w-24 h-24',
+    innerPadding = 'p-2',
+    alt = 'Tournament Logo',
+}: {
+    logoUrl?: string;
+    sizeClass?: string;
+    innerPadding?: string;
+    alt?: string;
+}) => (
+    <div className={`relative ${sizeClass} shrink-0 flex items-center justify-center`}>
+        {/* Animated Outer Dotted Ring */}
+        <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+            className="absolute -inset-2 rounded-full border-2 border-dotted border-[#dce4f0]/85 pointer-events-none"
+        />
+        {/* Metallic Silver & Solid Magenta Outer Ring */}
+        <div className="w-full h-full rounded-full p-[5px] bg-[#b80058] border-2 border-[#dce4f0] shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
+            {/* Solid Cyan Inner Ring */}
+            <div className="w-full h-full rounded-full p-[4px] bg-[#00b8e6] border border-[#eef4fc]">
+                <div className={`w-full h-full rounded-full bg-[#002875] border border-[#dce4f0] flex items-center justify-center overflow-hidden ${innerPadding}`}>
+                    {logoUrl ? (
+                        <MediaImage
+                            src={logoUrl}
+                            loading="eager"
+                            className="w-full h-full object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]"
+                            referrerPolicy="no-referrer"
+                            alt={alt}
+                            fallbackElement={<Trophy className="w-1/2 h-1/2 text-white" />}
+                        />
+                    ) : (
+                        <Trophy className="w-1/2 h-1/2 text-white" />
+                    )}
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
 const ProjectorScreen: React.FC = () => {
   const { state, joinAuction, activeAuctionId, error } = useAuction();
   const { id: paramAuctionId } = useParams<{ id: string }>();
@@ -133,6 +237,7 @@ const ProjectorScreen: React.FC = () => {
     useEffect(() => {
         let bg = '#f3f4f6';
         if (state.projectorLayout === 'IPL') bg = '#020617';
+        if (state.projectorLayout === 'IPL_2027') bg = '#00236b';
         if (state.projectorLayout === 'MODERN') bg = '#000000';
         if (state.projectorLayout === 'ADVAYA') bg = '#050505';
         document.body.style.backgroundColor = bg;
@@ -255,6 +360,13 @@ const ProjectorScreen: React.FC = () => {
               derivedStatus = 'UNSOLD';
           }
           let resolvedBidder = highestBidder;
+          const bidderIdCandidate = highestBidder?.id || state.highestBidderId;
+          if (bidderIdCandidate || highestBidder?.name) {
+              const liveMatch = teams.find(
+                  t => (bidderIdCandidate && String(t.id) === String(bidderIdCandidate)) || (highestBidder?.name && t.name === highestBidder.name)
+              );
+              if (liveMatch) resolvedBidder = liveMatch;
+          }
           if (derivedStatus === 'SOLD' && !resolvedBidder && currentPlayer.soldTo) {
              resolvedBidder = teams.find(t => t.name === currentPlayer.soldTo) || null;
           }
@@ -316,6 +428,66 @@ const ProjectorScreen: React.FC = () => {
                             />
                         </div>
                     ) : null}
+                </div>
+            </div>
+        );
+    }
+
+    if (layout === 'IPL_2027') {
+        const emblemLogo = state.auctionLogoUrl || state.systemLogoUrl || '/icon-192.png';
+        const smSportsLogo = state.systemLogoUrl || '/icon-192.png';
+        const rawSeason = String(state.season || '').trim();
+        const seasonTagline = rawSeason
+            ? (/season/i.test(rawSeason) ? rawSeason.toUpperCase() : `SEASON ${rawSeason.toUpperCase()}`)
+            : '';
+
+        return (
+            <div className="h-32 md:h-36 lg:h-40 bg-transparent flex items-center justify-between px-8 lg:px-14 z-[60] shrink-0 relative pt-3">
+                <div className="flex items-center gap-6 min-w-0 flex-1">
+                    <Ipl2027Badge
+                        logoUrl={emblemLogo}
+                        sizeClass="w-24 h-24 md:w-28 md:h-28 lg:w-32 lg:h-32"
+                        innerPadding="p-1.5"
+                        alt="Tournament Logo"
+                    />
+                    <div className="min-w-0 flex-1 max-w-[62vw]">
+                        <h1
+                            style={IPL2027_TEXT_3D}
+                            className="text-3xl md:text-5xl lg:text-[3.35rem] font-black uppercase tracking-tight text-white leading-none truncate"
+                        >
+                            {state.tournamentName || "LIVE AUCTION"}
+                        </h1>
+                        {seasonTagline && (
+                            <p
+                                style={IPL2027_TEXT_3D}
+                                className="mt-1.5 text-sm md:text-lg lg:text-xl font-black uppercase tracking-[0.28em] text-[#00f0ff] leading-none truncate"
+                            >
+                                {seasonTagline}
+                            </p>
+                        )}
+                        <div className="mt-2.5 h-[3px] w-full max-w-[820px] bg-[#00e5ff] rounded-full shadow-[0_2px_12px_rgba(0,229,255,0.65)]" />
+                    </div>
+                </div>
+
+                <div className="shrink-0 ml-6 flex items-center gap-5">
+                    {state.sponsorConfig?.showOnProjector && state.sponsors.length > 0 && (
+                        <div className="h-20 lg:h-24 bg-white rounded-2xl shadow-xl p-2.5 flex items-center justify-center border-2 border-[#dce4f0] min-w-36">
+                            <MediaImage
+                                src={state.sponsors[currentSponsorIndex]?.imageUrl}
+                                className="max-h-full max-w-full object-contain"
+                                alt="Sponsor"
+                                referrerPolicy="no-referrer"
+                                key={currentSponsorIndex}
+                            />
+                        </div>
+                    )}
+                    {/* Top-Right Corner SM Sports Branding (Enlarged circular logo section) */}
+                    <Ipl2027Badge
+                        logoUrl={smSportsLogo}
+                        sizeClass="w-28 h-28 md:w-32 md:h-32 lg:w-36 lg:h-36"
+                        innerPadding="p-1.5"
+                        alt="SM Sports"
+                    />
                 </div>
             </div>
         );
@@ -449,22 +621,26 @@ const ProjectorScreen: React.FC = () => {
       const { type, data } = state.adminViewOverride;
       const RenderOverrideContainer = ({ children, title }: any) => {
           const isIpl = state.projectorLayout === 'IPL';
+          const isIpl2027 = state.projectorLayout === 'IPL_2027';
           return (
-          <div className={`h-screen w-full bg-[#020617] text-white flex flex-col relative overflow-hidden font-sans`}>
-              {isIpl ? <IplRotatingRings /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,_#1e293b_0%,_transparent_100%)] opacity-30"></div>}
+          <div className={`h-screen w-full ${isIpl2027 ? 'bg-[#002b80]' : 'bg-[#020617]'} text-white flex flex-col relative overflow-hidden font-sans`}>
+              {isIpl2027 ? <Ipl2027Backdrop /> : isIpl ? <IplRotatingRings /> : <div className="absolute inset-0 bg-[#080f24]"></div>}
               <Header />
               <div className="flex-1 p-3 md:p-6 lg:p-8 flex flex-col overflow-hidden relative z-10 min-h-0">
                   {title ? (
                       <div className="mb-6 text-center animate-fade-in shrink-0">
                           <div className="inline-block relative">
-                              <h1 className={`text-5xl lg:text-7xl font-black uppercase tracking-tighter italic text-transparent bg-clip-text ${isIpl ? 'bg-gradient-to-b from-white to-gray-400' : 'bg-gradient-to-b from-yellow-300 to-yellow-600'} drop-shadow-2xl`}>
+                              <h1
+                                  style={IPL2027_TEXT_3D}
+                                  className={`text-5xl lg:text-7xl font-black uppercase tracking-tighter italic ${isIpl2027 ? 'text-white' : isIpl ? 'text-[#e2e8f0]' : 'text-[#facc15]'}`}
+                              >
                                   {title}
                               </h1>
-                              <div className={`absolute -bottom-3 left-0 w-full h-1.5 ${isIpl ? 'bg-gradient-to-r from-transparent via-blue-500 to-transparent' : 'bg-gradient-to-r from-transparent via-yellow-500 to-transparent'} rounded-full shadow-[0_0_20px_rgba(234,179,8,0.5)]`}></div>
+                              <div className={`mt-2 mx-auto w-full h-1.5 ${isIpl2027 ? 'bg-[#00e5ff]' : isIpl ? 'bg-[#3b82f6]' : 'bg-[#eab308]'} rounded-full`}></div>
                           </div>
                       </div>
                   ) : null}
-                  <div className={`flex-1 overflow-hidden ${isIpl ? 'bg-[#0d1333]/90 border-2 border-white/20' : 'bg-slate-900/60 border border-white/10'} backdrop-blur-3xl rounded-[2.5rem] p-4 md:p-6 lg:p-7 shadow-[0_20px_100px_rgba(0,0,0,0.5)] relative flex flex-col animate-slide-up min-h-0`}>
+                  <div className={`flex-1 overflow-hidden ${isIpl2027 ? 'bg-[#00236b] border-2 border-[#dce4f0]' : isIpl ? 'bg-[#0d1333] border-2 border-[#64748b]' : 'bg-[#0f172a] border-2 border-[#475569]'} rounded-[2.5rem] p-4 md:p-6 lg:p-7 shadow-[0_20px_70px_rgba(0,0,0,0.65)] relative flex flex-col animate-slide-up min-h-0`}>
                       {children}
                   </div>
               </div>
@@ -477,58 +653,57 @@ const ProjectorScreen: React.FC = () => {
           const team = state.teams.find(t => String(t.id) === String(data.teamId));
           if (team) return (
               <RenderOverrideContainer title={`Squad Overview`}>
-                  <div className="h-full flex flex-col gap-10">
-                      <div className="flex items-center justify-between bg-gradient-to-r from-blue-900/30 to-slate-900/30 p-10 rounded-[2.5rem] border border-blue-500/20 shadow-2xl">
-                          <div className="flex items-center gap-10">
-                              <div className="relative group">
-                                  <div className="absolute inset-[-10px] bg-blue-500 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
+                  <div className="h-full flex flex-col gap-8">
+                      <div className="flex items-center justify-between bg-[#00338d] p-8 lg:p-10 rounded-[2.5rem] border-2 border-[#dce4f0]/80 shadow-2xl">
+                          <div className="flex items-center gap-8">
+                              <div className="relative">
                                   {team.logoUrl ? (
-                                      <MediaImage src={team.logoUrl} className="w-48 h-48 rounded-[2rem] bg-white p-3 object-contain relative z-10 shadow-2xl border-2 border-white/20" />
+                                      <MediaImage src={team.logoUrl} className="w-40 h-40 lg:w-44 lg:h-44 rounded-[2rem] bg-white p-3 object-contain relative z-10 shadow-2xl border-2 border-[#dce4f0]" />
                                   ) : (
-                                      <div className="w-48 h-48 rounded-[2rem] bg-blue-600 flex items-center justify-center text-8xl font-black relative z-10 border-4 border-white/20 shadow-2xl italic tracking-tighter">
+                                      <div className="w-40 h-40 lg:w-44 lg:h-44 rounded-[2rem] bg-[#0055cc] flex items-center justify-center text-7xl font-black relative z-10 border-4 border-[#dce4f0] shadow-2xl italic tracking-tighter">
                                           {team.name.charAt(0)}
                                       </div>
                                   )}
                               </div>
                               <div>
-                                  <h2 className="text-7xl font-black text-white uppercase italic tracking-tighter mb-4 drop-shadow-lg">{team.name}</h2>
+                                  <h2 style={IPL2027_TEXT_3D} className="text-4xl lg:text-6xl font-black text-white uppercase italic tracking-tighter mb-4">{team.name}</h2>
                                   <div className="flex gap-4">
-                                      <div className="bg-slate-800/80 px-6 py-2 rounded-full border border-white/10 text-slate-400 font-black uppercase text-xs tracking-widest">Team ID: {team.teamCode || 'N/A'}</div>
-                                      <div className="bg-green-500/20 px-6 py-2 rounded-full border border-green-500/30 text-green-400 font-black uppercase text-xs tracking-widest">Active Status</div>
+                                      <div className="bg-[#001d5c] px-6 py-2 rounded-full border border-[#dce4f0]/40 text-slate-200 font-black uppercase text-xs tracking-widest">Team ID: {team.teamCode || 'N/A'}</div>
+                                      <div className="bg-[#065f46] px-6 py-2 rounded-full border border-[#34d399]/60 text-white font-black uppercase text-xs tracking-widest">Active Status</div>
                                   </div>
                               </div>
                           </div>
-                          <div className="flex gap-8">
-                              <div className="bg-black/40 backdrop-blur-md p-8 rounded-3xl border border-white/5 text-center min-w-[200px] shadow-xl">
-                                  <p className="text-slate-500 text-xs font-black uppercase tracking-[0.2em] mb-2 font-mono">Total Roster</p>
-                                  <span className="text-7xl font-black text-white italic tracking-tighter">{team.players.length}</span>
+                          <div className="flex gap-6">
+                              <div className="bg-[#001d5c] p-6 lg:p-8 rounded-3xl border-2 border-[#cbd5e1]/40 text-center min-w-[180px] shadow-xl">
+                                  <p className="text-cyan-200 text-xs font-black uppercase tracking-[0.2em] mb-2 font-mono">Total Roster</p>
+                                  <span style={IPL2027_TEXT_3D} className="text-6xl font-black text-white italic tracking-tighter">{team.players.length}</span>
                               </div>
-                              <div className="bg-black/40 backdrop-blur-md p-8 rounded-3xl border border-white/5 text-center min-w-[240px] shadow-xl border-t-green-500/20">
-                                  <p className="text-slate-500 text-xs font-black uppercase tracking-[0.2em] mb-2 font-mono">Available Purse</p>
-                                  <span className="text-7xl font-black text-green-400 italic tracking-tighter">₹{team.budget.toLocaleString()}</span>
+                              <div className="bg-[#b80054] p-6 lg:p-8 rounded-3xl border-2 border-[#dce4f0]/75 text-center min-w-[230px] shadow-xl">
+                                  <p className="text-pink-100 text-xs font-black uppercase tracking-[0.2em] mb-2 font-mono">Available Purse</p>
+                                  <span style={IPL2027_TEXT_3D} className="text-5xl lg:text-6xl font-black text-white italic tracking-tighter">₹{team.budget.toLocaleString()}</span>
                               </div>
                           </div>
                       </div>
                       
-                      <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 p-2 custom-scrollbar pr-6">
+                      <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 p-2 custom-scrollbar pr-4">
                           {team.players.map((p, i) => (
-                              <div key={i} className="bg-gradient-to-br from-slate-800/50 to-slate-950/50 p-6 rounded-[2rem] flex items-center gap-6 border border-white/5 hover:border-blue-500/50 transition-all hover:scale-[1.05] shadow-xl hover:shadow-blue-500/10 group">
+                              <div key={i} className="bg-[#003b9e] p-5 rounded-[1.75rem] flex items-center gap-5 border-2 border-[#cbd5e1]/45 shadow-xl group">
                                   {!(state.hidePlayerNumbers || state.draftBoardState?.hidePlayerNumbers) && (
-                                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-yellow-500 to-yellow-300 text-black flex items-center justify-center font-black text-xl shadow-lg transform -rotate-6 group-hover:rotate-0 transition-transform italic">#{i+1}</div>
+                                      <div className="w-12 h-12 rounded-2xl bg-[#eab308] text-black flex items-center justify-center font-black text-lg shadow-lg border border-white/60 italic shrink-0">#{i+1}</div>
                                   )}
                                   <div className="min-w-0 flex-1">
-                                      <p className="font-black text-2xl text-white truncate uppercase italic tracking-tighter">{p.name}</p>
-                                      <div className="flex items-center gap-3 mt-1">
-                                          <span className="text-blue-400 font-black text-xs uppercase tracking-widest">{p.role || p.speciality}</span>
-                                          <div className="w-1.5 h-1.5 rounded-full bg-slate-700"></div>
-                                          <span className="text-green-400 font-mono font-black text-sm">₹{p.soldPrice?.toLocaleString()}</span>
+                                      <p style={IPL2027_TEXT_3D} className="font-black text-xl text-white uppercase italic tracking-tight whitespace-normal break-words leading-tight">{p.name}</p>
+                                      <div className="flex items-center gap-3 mt-1.5">
+                                          <span className="text-cyan-200 font-black text-xs uppercase tracking-widest">{p.role || p.speciality}</span>
+                                          <div className="w-1.5 h-1.5 rounded-full bg-white/50"></div>
+                                          <span className="text-[#4ade80] font-mono font-black text-sm">₹{p.soldPrice?.toLocaleString()}</span>
                                       </div>
                                   </div>
                               </div>
                           ))}
                           {team.players.length === 0 && (
-                               <div className="col-span-full h-full flex flex-col items-center justify-center text-slate-700 italic uppercase tracking-[0.5em] gap-6">
-                                    <Users className="w-32 h-32 opacity-10" />
+                               <div className="col-span-full h-full flex flex-col items-center justify-center text-slate-400 italic uppercase tracking-[0.5em] gap-6">
+                                    <Users className="w-32 h-32 opacity-20" />
                                     <p className="text-4xl font-black">Roster Empty</p>
                                </div>
                           )}
@@ -540,8 +715,133 @@ const ProjectorScreen: React.FC = () => {
       if (type === 'PURSES') {
           const sortedTeams = [...state.teams].sort((a,b) => b.budget - a.budget);
           const isIpl = state.projectorLayout === 'IPL';
+          const isIpl2027 = state.projectorLayout === 'IPL_2027';
           const maxSlots = state.maxPlayersPerTeam || 15;
           const numTeams = sortedTeams.length;
+
+          if (isIpl2027) {
+              const emblemLogo = state.auctionLogoUrl || state.systemLogoUrl || '/icon-192.png';
+              const smSportsLogo = state.systemLogoUrl || '/icon-192.png';
+              const isCompactRows = numTeams > 10;
+              return (
+                  <div className="h-screen w-full bg-[#002b80] text-white flex flex-col relative overflow-hidden font-sans select-none">
+                      <Ipl2027Backdrop />
+
+                      <div className="flex-1 relative z-10 flex flex-col px-8 lg:px-14 pt-5 pb-6 min-h-0">
+                          {/* Top Title Header matching IPL 2027 Team Funds Infographic (Solid + 3D + SM Sports right logo) */}
+                          <div className="flex items-center gap-5 mb-3 shrink-0">
+                              <Ipl2027Badge logoUrl={emblemLogo} sizeClass="w-20 h-20 lg:w-24 lg:h-24" alt="Tournament Logo" />
+                              <div className="min-w-0 flex-1">
+                                  <h1 style={IPL2027_TEXT_3D} className="text-3xl md:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white leading-none truncate">
+                                      {state.tournamentName || "LIVE AUCTION"}
+                                  </h1>
+                                  <div className="flex items-center gap-4 mt-2">
+                                      <span style={IPL2027_TEXT_3D} className="text-lg md:text-xl lg:text-2xl font-black uppercase tracking-wide text-[#00f0ff] shrink-0">
+                                          PURSE REMAINING
+                                      </span>
+                                      <div className="h-[3px] flex-1 bg-[#00e5ff] rounded-full" />
+                                  </div>
+                              </div>
+                              <div className="shrink-0 flex items-center gap-4">
+                                  {state.sponsorConfig?.showOnProjector && state.sponsors.length > 0 && (
+                                      <div className="h-16 bg-white rounded-2xl p-2 flex items-center justify-center border-2 border-[#dce4f0] min-w-32 shadow-xl">
+                                          <MediaImage src={state.sponsors[currentSponsorIndex]?.imageUrl} className="max-h-full max-w-full object-contain" alt="Sponsor" referrerPolicy="no-referrer" />
+                                      </div>
+                                  )}
+                                  <Ipl2027Badge logoUrl={smSportsLogo} sizeClass="w-20 h-20 lg:w-24 lg:h-24" alt="SM Sports" />
+                              </div>
+                          </div>
+
+                          {/* Skewed Solid Magenta Header Bar */}
+                          <div className="w-[95%] mx-auto shrink-0 mb-2">
+                              <div
+                                  className="p-[2px] bg-[#dce4f0] shadow-[0_6px_20px_rgba(0,0,0,0.5)]"
+                                  style={{ clipPath: 'polygon(1.4% 0, 100% 0, 98.6% 100%, 0 100%)' }}
+                              >
+                                  <div
+                                      className="bg-[#c4005c] grid grid-cols-[minmax(0,2.5fr)_minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,0.95fr)] items-center px-6 lg:px-8 py-2.5 lg:py-3"
+                                      style={{ clipPath: 'polygon(1.4% 0, 100% 0, 98.6% 100%, 0 100%)' }}
+                                  >
+                                      <span style={IPL2027_TEXT_3D} className="text-2xl lg:text-3xl font-black uppercase tracking-tight text-white">TEAMS</span>
+                                      <span style={IPL2027_TEXT_3D} className="text-xs lg:text-sm font-black uppercase leading-tight text-center text-white">FUNDS<br />REMAINING</span>
+                                      <span style={IPL2027_TEXT_3D} className="text-xs lg:text-sm font-black uppercase leading-tight text-center text-white">SLOTS<br />LEFT</span>
+                                      <span style={IPL2027_TEXT_3D} className="text-xs lg:text-sm font-black uppercase leading-tight text-center text-white">TOTAL<br />PLAYERS</span>
+                                  </div>
+                              </div>
+                          </div>
+
+                          {/* Full-Height Fit-to-Frame Data Table (Solid Colors, Full Team Names) */}
+                          <div className="w-[93%] mx-auto flex-1 min-h-0 border-2 border-[#dce4f0] bg-[#002875] shadow-[0_20px_60px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden">
+                              {sortedTeams.map((team, idx) => {
+                                  const slotsTaken = team.players?.length || 0;
+                                  const slotsRemaining = Math.max(0, maxSlots - slotsTaken);
+                                  return (
+                                      <div
+                                          key={team.id}
+                                          className={`flex-1 min-h-0 grid grid-cols-[minmax(0,2.5fr)_minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,0.95fr)] items-stretch border-b border-[#dce4f0]/55 last:border-b-0 ${idx % 2 === 0 ? 'bg-[#003b9e]' : 'bg-[#003085]'}`}
+                                      >
+                                          <div className="flex items-center gap-3.5 px-5 lg:px-7 min-w-0">
+                                              {team.logoUrl ? (
+                                                  <div className={`${isCompactRows ? 'w-7 h-7' : 'w-9 h-9 lg:w-10 lg:h-10'} rounded-full bg-white p-0.5 shrink-0 flex items-center justify-center shadow border border-[#dce4f0]`}>
+                                                      <MediaImage src={team.logoUrl} className="w-full h-full object-contain rounded-full" alt={team.name} referrerPolicy="no-referrer" />
+                                                  </div>
+                                              ) : (
+                                                  <div className={`${isCompactRows ? 'w-7 h-7 text-xs' : 'w-9 h-9 lg:w-10 lg:h-10 text-sm'} rounded-full bg-[#0066ff] border border-white shrink-0 flex items-center justify-center font-black text-white`}>
+                                                      {team.name.charAt(0)}
+                                                  </div>
+                                              )}
+                                              <span
+                                                  style={IPL2027_TEXT_3D}
+                                                  className={`${isCompactRows ? 'text-sm lg:text-lg' : getFitTeamTextClass(team.name, 'md')} font-black uppercase tracking-tight text-white whitespace-normal break-words leading-tight`}
+                                              >
+                                                  {team.name}
+                                              </span>
+                                          </div>
+
+                                          <div className="bg-[#b80054] border-l border-[#dce4f0]/60 flex items-center justify-center px-2">
+                                              <span style={IPL2027_TEXT_3D} className={`${isCompactRows ? 'text-base lg:text-xl' : 'text-xl md:text-2xl lg:text-3xl'} font-black text-white tabular-nums tracking-tight whitespace-nowrap`}>
+                                                  {formatIpl2027Amount(team.budget)}
+                                              </span>
+                                          </div>
+
+                                          <div className="bg-[#0055c4] border-l border-[#dce4f0]/60 flex items-center justify-center px-2">
+                                              <span style={IPL2027_TEXT_3D} className={`${isCompactRows ? 'text-base lg:text-xl' : 'text-xl md:text-2xl lg:text-3xl'} font-black text-white tabular-nums`}>
+                                                  {slotsRemaining}
+                                              </span>
+                                          </div>
+
+                                          <div className="bg-[#b80054] border-l border-[#dce4f0]/60 flex items-center justify-center px-2">
+                                              <span style={IPL2027_TEXT_3D} className={`${isCompactRows ? 'text-base lg:text-xl' : 'text-xl md:text-2xl lg:text-3xl'} font-black text-white tabular-nums`}>
+                                                  {slotsTaken}
+                                              </span>
+                                          </div>
+                                      </div>
+                                  );
+                              })}
+                          </div>
+
+                          {/* Bottom Beveled Solid Magenta Footer Bar */}
+                          <div className="w-[95%] mx-auto mt-3 shrink-0">
+                              <div
+                                  className="p-[2px] bg-[#dce4f0] shadow-[0_6px_22px_rgba(0,0,0,0.5)]"
+                                  style={{ clipPath: 'polygon(1.6% 0, 98.4% 0, 100% 100%, 0 100%)' }}
+                              >
+                                  <div
+                                      className="bg-[#b80054] px-8 lg:px-12 py-2.5 flex items-center justify-between text-base md:text-xl lg:text-2xl font-black uppercase tracking-wide text-white"
+                                      style={{ clipPath: 'polygon(1.6% 0, 98.4% 0, 100% 100%, 0 100%)', ...IPL2027_TEXT_3D }}
+                                  >
+                                      <span>SQUAD LIMIT: UP TO {maxSlots} PLAYERS</span>
+                                      <span>ACTIVE FRANCHISES: {numTeams}</span>
+                                  </div>
+                              </div>
+                          </div>
+                      </div>
+
+                      <Marquee show={state.sponsorConfig?.showTickerOnProjector ?? state.sponsorConfig?.showHighlights ?? false} content={marqueeContent} layout={state.projectorLayout} />
+                      <SpinWheelBroadcastOverlay target="PROJECTOR" />
+                  </div>
+              );
+          }
 
           // Responsive fit-to-screen grid:
           // Determines optimal column and row layout so 100% of teams fit on screen without scrolling
@@ -634,11 +934,11 @@ const ProjectorScreen: React.FC = () => {
                                       className={`rounded-2xl md:rounded-3xl border-2 flex flex-col justify-between p-4 md:p-5 lg:p-6 transition-all shadow-2xl relative overflow-hidden h-full ${
                                           isIpl 
                                               ? (isTop1 
-                                                  ? 'bg-gradient-to-b from-[#1e2e70]/95 via-[#0e163d]/95 to-[#060a1c]/95 border-yellow-400/90 shadow-[0_0_40px_rgba(250,204,21,0.3)] ring-1 ring-yellow-400/30' 
-                                                  : 'bg-gradient-to-b from-[#111942]/90 via-[#0a0f2b]/95 to-[#040716]/95 border-blue-400/40 hover:border-blue-400/70 shadow-lg') 
+                                                  ? 'bg-[#172554] border-[#facc15] shadow-[0_0_40px_rgba(250,204,21,0.3)]' 
+                                                  : 'bg-[#0b1335] border-[#3b82f6]/60 shadow-lg') 
                                               : (isTop1 
-                                                  ? 'bg-gradient-to-b from-amber-950/80 via-slate-900/95 to-slate-950/95 border-amber-400/90 shadow-[0_0_40px_rgba(251,191,36,0.3)] ring-1 ring-amber-400/30' 
-                                                  : 'bg-gradient-to-b from-slate-900/90 via-slate-900/95 to-slate-950/95 border-white/20 hover:border-amber-400/40 shadow-lg')
+                                                  ? 'bg-[#1e1b18] border-[#fbbf24] shadow-[0_0_40px_rgba(251,191,36,0.3)]' 
+                                                  : 'bg-[#0f172a] border-[#64748b]/60 shadow-lg')
                                       }`}
                                   >
                                       {/* Top: Rank + Team Logo + Name */}
@@ -646,40 +946,40 @@ const ProjectorScreen: React.FC = () => {
                                           {/* Rank Badge */}
                                           <div className={`${rankSize} rounded-xl flex items-center justify-center font-black shrink-0 italic shadow-md border ${
                                               isTop1 
-                                                  ? 'bg-gradient-to-tr from-amber-500 to-yellow-300 text-black border-yellow-200' 
+                                                  ? 'bg-[#eab308] text-black border-[#fef08a]' 
                                                   : isTop2 
-                                                  ? 'bg-gradient-to-tr from-slate-300 to-white text-black border-white' 
+                                                  ? 'bg-[#e2e8f0] text-black border-white' 
                                                   : isTop3 
-                                                  ? 'bg-gradient-to-tr from-amber-700 to-orange-400 text-white border-orange-300' 
-                                                  : 'bg-white/10 text-slate-300 border-white/10'
+                                                  ? 'bg-[#d97706] text-white border-[#fed7aa]' 
+                                                  : 'bg-[#1e293b] text-slate-300 border-white/20'
                                           }`}>
                                               #{idx + 1}
                                           </div>
 
                                           {/* Team Logo */}
-                                          <div className={`${logoSize} rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-lg border-2 border-white/40 overflow-hidden`}>
+                                          <div className={`${logoSize} rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-lg border-2 border-[#dce4f0] overflow-hidden`}>
                                               {team.logoUrl ? (
-                                                  <MediaImage src={team.logoUrl} alt={team.name} className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" />
+                                                  <MediaImage src={team.logoUrl} alt={team.name} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
                                               ) : (
                                                   <span className="font-black text-slate-900 text-xl lg:text-2xl">{team.name.charAt(0)}</span>
                                               )}
                                           </div>
 
-                                          {/* Team Name & Code - BOOSTED FONT SIZE */}
+                                          {/* Full Team Name & Code */}
                                           <div className="min-w-0 flex-1">
-                                              <h3 className={`font-black ${nameFontSize} uppercase tracking-tight text-white truncate leading-tight drop-shadow-md`}>
+                                              <h3 className={`font-black ${nameFontSize} uppercase tracking-tight text-white whitespace-normal break-words leading-tight drop-shadow-md`}>
                                                   {team.name}
                                               </h3>
-                                              <p className="text-xs md:text-sm font-bold text-slate-300/80 uppercase tracking-widest truncate mt-0.5">
+                                              <p className="text-xs md:text-sm font-bold text-slate-300/80 uppercase tracking-widest mt-0.5">
                                                   {team.shortName || team.teamCode || `Team ${idx + 1}`}
                                               </p>
                                           </div>
                                       </div>
 
-                                      {/* Center: Big Purse Remaining Display - BOOSTED FONT SIZE */}
+                                      {/* Center: Big Purse Remaining Display */}
                                       <div className="my-auto py-2.5">
                                           <span className={`text-xs md:text-sm font-black uppercase tracking-[0.25em] block mb-1 drop-shadow-sm ${
-                                              isIpl ? 'text-blue-300' : 'text-amber-400/90'
+                                              isIpl ? 'text-blue-300' : 'text-amber-400'
                                           }`}>
                                               PURSE REMAINING
                                           </span>
@@ -690,11 +990,11 @@ const ProjectorScreen: React.FC = () => {
                                                   ₹ {team.budget.toLocaleString()}
                                               </span>
                                               {team.budget >= 10000000 ? (
-                                                  <span className="text-sm md:text-base lg:text-lg font-black text-slate-300 font-mono bg-white/10 px-2 py-0.5 rounded-lg border border-white/10">
+                                                  <span className="text-sm md:text-base lg:text-lg font-black text-slate-200 font-mono bg-[#1e293b] px-2 py-0.5 rounded-lg border border-white/15">
                                                       {(team.budget / 10000000).toFixed(2)} Cr
                                                   </span>
                                               ) : team.budget >= 100000 ? (
-                                                  <span className="text-sm md:text-base lg:text-lg font-black text-slate-300 font-mono bg-white/10 px-2 py-0.5 rounded-lg border border-white/10">
+                                                  <span className="text-sm md:text-base lg:text-lg font-black text-slate-200 font-mono bg-[#1e293b] px-2 py-0.5 rounded-lg border border-white/15">
                                                       {(team.budget / 100000).toFixed(2)} L
                                                   </span>
                                               ) : null}
@@ -702,25 +1002,24 @@ const ProjectorScreen: React.FC = () => {
                                       </div>
 
                                       {/* Bottom: Squad Slots Progress Bar */}
-                                      <div className="pt-2.5 border-t border-white/10">
+                                      <div className="pt-2.5 border-t border-white/15">
                                           <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider mb-2">
                                               <span className="text-slate-200 flex items-center gap-1.5 font-bold">
                                                   <Users className="w-3.5 h-3.5 text-blue-400" /> Signed: <b className="text-white">{slotsTaken}</b>
                                               </span>
                                               <span className={`px-2.5 py-1 rounded-lg font-mono font-black text-xs border ${
                                                   slotsRemaining > 0 
-                                                      ? (isIpl ? 'bg-blue-500/25 text-blue-200 border-blue-400/40 shadow-sm' : 'bg-emerald-500/25 text-emerald-200 border-emerald-500/40 shadow-sm')
-                                                      : 'bg-red-500/25 text-red-200 border-red-500/40'
+                                                      ? (isIpl ? 'bg-[#1d4ed8] text-white border-blue-300/60' : 'bg-[#047857] text-white border-emerald-400/60')
+                                                      : 'bg-[#b91c1c] text-white border-red-400/60'
                                               }`}>
                                                   {slotsRemaining} Slots Left
                                               </span>
                                           </div>
                                           
-                                          {/* Mini progress bar */}
-                                          <div className="w-full bg-white/15 rounded-full h-2.5 overflow-hidden p-0.5 border border-white/10">
+                                          <div className="w-full bg-[#020617] rounded-full h-2.5 overflow-hidden p-0.5 border border-white/15">
                                               <div 
                                                   className={`h-full rounded-full transition-all duration-500 ${
-                                                      isIpl ? 'bg-gradient-to-r from-blue-500 to-yellow-400' : 'bg-gradient-to-r from-amber-500 to-emerald-400'
+                                                      isIpl ? 'bg-[#facc15]' : 'bg-[#10b981]'
                                                   }`}
                                                   style={{ width: `${progressPct}%` }}
                                               />
@@ -738,48 +1037,44 @@ const ProjectorScreen: React.FC = () => {
           const soldPlayers = state.teams.flatMap(t => t.players.map(p => ({ ...p, soldToTeam: t })))
               .sort((a, b) => (Number(b.soldPrice) || 0) - (Number(a.soldPrice) || 0))
               .slice(0, 5);
+          const isIpl2027 = state.projectorLayout === 'IPL_2027';
           return (
               <RenderOverrideContainer title="Top 5 Tournament Deals">
-                  <div className="h-full p-4 space-y-8 pb-10">
+                  <div className="h-full p-2 lg:p-4 space-y-4 overflow-y-auto custom-scrollbar">
                       {soldPlayers.map((p, i) => (
-                          <div key={i} className="flex items-center justify-between bg-gradient-to-br from-slate-800/40 to-slate-950/80 p-10 rounded-[3rem] border-2 border-yellow-500/20 animate-slide-up hover:border-yellow-500/50 transition-all shadow-2xl relative overflow-hidden group" style={{ animationDelay: `${i * 150}ms` }}>
-                              <div className="absolute top-0 right-0 w-64 h-full bg-gradient-to-l from-yellow-500/5 to-transparent skew-x-[-12deg] pointer-events-none"></div>
-                              <div className="flex items-center gap-12 relative z-10">
-                                  <span className={`text-8xl font-black italic w-32 text-center ${i === 0 ? 'text-yellow-400 drop-shadow-[0_0_30px_rgba(234,179,8,0.7)]' : 'text-slate-600 opacity-50'}`}>
+                          <div key={i} className={`flex items-center justify-between ${isIpl2027 ? 'bg-[#003b9e] border-2 border-[#dce4f0]' : 'bg-[#0f172a] border-2 border-[#eab308]/40'} p-5 lg:p-7 rounded-[2rem] animate-slide-up shadow-2xl relative overflow-hidden`} style={{ animationDelay: `${i * 100}ms` }}>
+                              <div className="flex items-center gap-6 lg:gap-10 relative z-10 min-w-0 flex-1">
+                                  <span style={IPL2027_TEXT_3D} className={`text-5xl lg:text-7xl font-black italic w-20 lg:w-24 text-center shrink-0 ${i === 0 ? 'text-[#facc15]' : 'text-slate-300'}`}>
                                       #{i + 1}
                                   </span>
-                                  <div className="flex items-center gap-10">
-                                      <div className="relative">
-                                          <div className="absolute inset-[-8px] bg-yellow-500 blur-2xl opacity-0 group-hover:opacity-30 transition-opacity"></div>
-                                          <MediaImage src={p.photoUrl} className="w-40 h-40 rounded-[2.5rem] object-cover border-4 border-slate-700 shadow-2xl relative z-10 p-1" alt={p.name} />
-                                      </div>
-                                      <div>
-                                          <h2 className="text-5xl font-black text-white uppercase italic tracking-tighter mb-4 group-hover:text-yellow-400 transition-colors leading-none">{p.name}</h2>
-                                          <div className="flex items-center gap-4">
-                                              <span className="bg-blue-600/20 text-blue-400 px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest border border-blue-500/30 shadow-lg">{p.role || p.speciality}</span>
-                                              <span className="text-slate-600 font-bold">•</span>
-                                              <span className="text-slate-400 font-bold uppercase tracking-widest text-xs italic">{p.category}</span>
+                                  <div className="flex items-center gap-6 min-w-0 flex-1">
+                                      <MediaImage src={p.photoUrl} className="w-24 h-24 lg:w-28 lg:h-28 rounded-[1.5rem] object-cover object-top border-4 border-[#dce4f0] shadow-2xl shrink-0" alt={p.name} />
+                                      <div className="min-w-0 flex-1">
+                                          <h2 style={IPL2027_TEXT_3D} className="text-3xl lg:text-5xl font-black text-white uppercase italic tracking-tighter mb-2 leading-tight whitespace-normal break-words">{p.name}</h2>
+                                          <div className="flex items-center gap-3 flex-wrap">
+                                              <span className="bg-[#c4005c] text-white px-4 py-1 rounded-lg text-xs font-black uppercase tracking-widest border border-[#dce4f0]/60 shadow-lg">{p.role || p.speciality}</span>
+                                              <span className="text-cyan-200 font-bold uppercase tracking-widest text-xs italic">{p.category}</span>
                                           </div>
                                       </div>
                                   </div>
                               </div>
-                              <div className="flex items-center gap-16 relative z-10">
-                                  <div className="text-right">
-                                      <p className="text-[10px] text-slate-500 uppercase font-black tracking-[0.4em] mb-4 font-mono">Acquired By</p>
-                                      <div className="flex items-center gap-5 justify-end">
-                                          <p className="text-4xl font-black text-white uppercase italic tracking-tighter drop-shadow-md">{p.soldToTeam.name}</p>
-                                          {p.soldToTeam.logoUrl && <MediaImage src={p.soldToTeam.logoUrl} className="w-14 h-14 object-contain" />}
+                              <div className="flex items-center gap-8 lg:gap-12 relative z-10 shrink-0 ml-4">
+                                  <div className="text-right max-w-[260px]">
+                                      <p className="text-[10px] text-cyan-200 uppercase font-black tracking-[0.3em] mb-1.5 font-mono">Acquired By</p>
+                                      <div className="flex items-center gap-4 justify-end">
+                                          <p style={IPL2027_TEXT_3D} className="text-xl lg:text-2xl font-black text-white uppercase italic tracking-tight leading-tight whitespace-normal break-words text-right">{p.soldToTeam.name}</p>
+                                          {p.soldToTeam.logoUrl && <MediaImage src={p.soldToTeam.logoUrl} className="w-12 h-12 object-contain bg-white rounded-full p-1 border border-[#dce4f0] shrink-0" />}
                                       </div>
                                   </div>
-                                  <div className="bg-yellow-500 text-black px-12 py-6 rounded-[2rem] font-black text-6xl shadow-[0_15px_30px_rgba(234,179,8,0.3)] italic tracking-tighter animate-pulse border-4 border-white transform hover:rotate-3 transition-transform">
-                                      ₹{p.soldPrice?.toLocaleString()}
+                                  <div className={`${isIpl2027 ? 'bg-[#b80054] text-white border-2 border-[#dce4f0]' : 'bg-[#eab308] text-black border-2 border-white'} px-8 py-4 rounded-[1.5rem] font-black text-4xl lg:text-5xl shadow-xl italic tracking-tighter tabular-nums shrink-0`} style={isIpl2027 ? IPL2027_TEXT_3D : undefined}>
+                                      {isIpl2027 ? formatIpl2027Amount(p.soldPrice || 0) : `₹${p.soldPrice?.toLocaleString()}`}
                                   </div>
                               </div>
                           </div>
                       ))}
                       {soldPlayers.length === 0 && (
-                          <div className="h-full flex flex-col items-center justify-center text-slate-700 italic uppercase tracking-[0.5em] gap-8">
-                              <Trophy className="w-40 h-40 opacity-10 animate-bounce" />
+                          <div className="h-full flex flex-col items-center justify-center text-slate-400 italic uppercase tracking-[0.5em] gap-8">
+                              <Trophy className="w-40 h-40 opacity-20 animate-bounce" />
                               <p className="text-4xl font-black">Waiting for major signings...</p>
                           </div>
                       )}
@@ -794,21 +1089,20 @@ const ProjectorScreen: React.FC = () => {
                 <div className="h-full overflow-y-auto p-4 custom-scrollbar pr-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                         {unsoldPlayers.map((p, i) => (
-                            <div key={i} className="bg-slate-900 border border-white/5 rounded-3xl overflow-hidden shadow-2xl hover:border-red-500/50 transition-all hover:scale-105 group">
-                                <div className="h-72 relative">
-                                    <MediaImage src={p.photoUrl} className="w-full h-full object-cover object-top transition-all group-hover:scale-105" alt={p.name} />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
-                                    <div className="absolute top-4 left-4 bg-red-600 text-white px-4 py-1 rounded-lg text-[10px] font-black uppercase tracking-[0.2em] shadow-lg">UNSOLD</div>
+                            <div key={i} className="bg-[#00338d] border-2 border-[#dce4f0]/60 rounded-3xl overflow-hidden shadow-2xl transition-all group">
+                                <div className="h-72 relative bg-[#001d5c]">
+                                    <MediaImage src={p.photoUrl} className="w-full h-full object-cover object-top" alt={p.name} />
+                                    <div className="absolute top-4 left-4 bg-[#dc2626] text-white px-4 py-1 rounded-lg text-[10px] font-black uppercase tracking-[0.2em] shadow-lg border border-white/60">UNSOLD</div>
                                 </div>
                                 <div className="p-6">
-                                    <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter mb-2 truncate">{p.name}</h3>
-                                    <div className="flex justify-between items-center bg-black/40 p-3 rounded-xl border border-white/5">
+                                    <h3 style={IPL2027_TEXT_3D} className="text-2xl font-black text-white uppercase italic tracking-tighter mb-2 truncate">{p.name}</h3>
+                                    <div className="flex justify-between items-center bg-[#001d5c] p-3 rounded-xl border border-[#dce4f0]/40">
                                         <div>
-                                            <p className="text-slate-500 text-[8px] font-black uppercase tracking-widest mb-1">Base Price</p>
-                                            <p className="text-yellow-500 font-black font-mono">₹{getEffectiveBasePrice(p, state.categories).toLocaleString()}</p>
+                                            <p className="text-cyan-200 text-[8px] font-black uppercase tracking-widest mb-1">Base Price</p>
+                                            <p className="text-[#facc15] font-black font-mono">₹{getEffectiveBasePrice(p, state.categories).toLocaleString()}</p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-slate-500 text-[8px] font-black uppercase tracking-widest mb-1">Role</p>
+                                            <p className="text-cyan-200 text-[8px] font-black uppercase tracking-widest mb-1">Role</p>
                                             <p className="text-white text-xs font-bold uppercase">{p.role || p.speciality}</p>
                                         </div>
                                     </div>
@@ -817,8 +1111,8 @@ const ProjectorScreen: React.FC = () => {
                         ))}
                     </div>
                     {unsoldPlayers.length === 0 && (
-                         <div className="h-full flex flex-col items-center justify-center text-slate-700 italic uppercase tracking-[0.5em] gap-8">
-                            <CheckCircle className="w-40 h-40 opacity-10" />
+                         <div className="h-full flex flex-col items-center justify-center text-slate-400 italic uppercase tracking-[0.5em] gap-8">
+                            <CheckCircle className="w-40 h-40 opacity-20" />
                             <p className="text-4xl font-black">No Unsold Players</p>
                        </div>
                     )}
@@ -830,38 +1124,34 @@ const ProjectorScreen: React.FC = () => {
           return (
               <RenderOverrideContainer title="Live Trading Activity">
                   <div className="h-full flex flex-col pt-4">
-                      {/* We'll use a local state to fetch trades in ProjectorScreen if we wanted, 
-                          but since it's an override, we can just show a message or a small list 
-                          if we added trades to global state.
-                          For now, let's keep it simple and show that trading is active. */}
                       <div className="flex-1 flex flex-col items-center justify-center text-center space-y-10 group">
                           <motion.div 
                             animate={{ rotateY: 360 }}
                             transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                            className="bg-gradient-to-br from-amber-400 to-amber-600 p-12 rounded-[3.5rem] shadow-[0_0_80px_rgba(245,158,11,0.3)] border-4 border-white/40"
+                            className="bg-[#f59e0b] p-12 rounded-[3.5rem] shadow-[0_0_80px_rgba(245,158,11,0.3)] border-4 border-[#dce4f0]"
                           >
                               <ArrowRightLeft className="w-48 h-48 text-black" />
                           </motion.div>
                           <div className="space-y-4">
-                              <h2 className="text-8xl font-black italic text-white uppercase tracking-tighter drop-shadow-2xl">Transfer Market Open</h2>
-                              <p className="text-2xl font-bold text-amber-500 uppercase tracking-[0.5em] animate-pulse">Deals in progress...</p>
+                              <h2 style={IPL2027_TEXT_3D} className="text-8xl font-black italic text-white uppercase tracking-tighter">Transfer Market Open</h2>
+                              <p className="text-2xl font-bold text-[#f59e0b] uppercase tracking-[0.5em] animate-pulse">Deals in progress...</p>
                           </div>
                           
                           <div className="grid grid-cols-3 gap-10 w-full max-w-6xl mt-12">
-                              <div className="bg-white/5 backdrop-blur-xl p-8 rounded-[2rem] border border-white/10 text-center">
-                                  <Users className="w-12 h-12 text-blue-400 mx-auto mb-4" />
-                                  <p className="text-sm font-black text-slate-500 uppercase tracking-widest mb-1">Player Swaps</p>
-                                  <p className="text-white text-xs font-bold uppercase opacity-60">Team to Team</p>
+                              <div className="bg-[#00338d] p-8 rounded-[2rem] border-2 border-[#dce4f0]/50 text-center">
+                                  <Users className="w-12 h-12 text-blue-300 mx-auto mb-4" />
+                                  <p className="text-sm font-black text-cyan-200 uppercase tracking-widest mb-1">Player Swaps</p>
+                                  <p className="text-white text-xs font-bold uppercase opacity-75">Team to Team</p>
                               </div>
-                              <div className="bg-white/5 backdrop-blur-xl p-8 rounded-[2rem] border border-white/10 text-center">
-                                  <Wallet className="w-12 h-12 text-emerald-400 mx-auto mb-4" />
-                                  <p className="text-sm font-black text-slate-500 uppercase tracking-widest mb-1">Cash Trades</p>
-                                  <p className="text-white text-xs font-bold uppercase opacity-60">Purse Transfers</p>
+                              <div className="bg-[#00338d] p-8 rounded-[2rem] border-2 border-[#dce4f0]/50 text-center">
+                                  <Wallet className="w-12 h-12 text-emerald-300 mx-auto mb-4" />
+                                  <p className="text-sm font-black text-cyan-200 uppercase tracking-widest mb-1">Cash Trades</p>
+                                  <p className="text-white text-xs font-bold uppercase opacity-75">Purse Transfers</p>
                               </div>
-                              <div className="bg-white/5 backdrop-blur-xl p-8 rounded-[2rem] border border-white/10 text-center">
+                              <div className="bg-[#00338d] p-8 rounded-[2rem] border-2 border-[#dce4f0]/50 text-center">
                                   <TrendingUp className="w-12 h-12 text-white mx-auto mb-4" />
-                                  <p className="text-sm font-black text-slate-500 uppercase tracking-widest mb-1">Real-time Updates</p>
-                                  <p className="text-white text-xs font-bold uppercase opacity-60">Instant Sync</p>
+                                  <p className="text-sm font-black text-cyan-200 uppercase tracking-widest mb-1">Real-time Updates</p>
+                                  <p className="text-white text-xs font-bold uppercase opacity-75">Instant Sync</p>
                               </div>
                           </div>
                       </div>
@@ -871,38 +1161,45 @@ const ProjectorScreen: React.FC = () => {
       }
   }
 
-  if (display.status === 'FINISHED') return (
-    <div className="h-screen w-full bg-slate-900 text-white flex flex-col relative overflow-hidden bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-800 via-slate-900 to-black font-sans">
-      <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-20"></div>
+  if (display.status === 'FINISHED') {
+    const isIpl2027 = state.projectorLayout === 'IPL_2027';
+    return (
+    <div className={`h-screen w-full ${isIpl2027 ? 'bg-[#002b80]' : 'bg-slate-900'} text-white flex flex-col relative overflow-hidden font-sans`}>
+      {isIpl2027 ? <Ipl2027Backdrop /> : <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-20"></div>}
       <Header />
       <div className="flex-1 flex flex-col items-center justify-center p-8 z-10 animate-slide-up">
         <div className="text-center">
-          <h1 className="text-5xl lg:text-9xl font-black text-yellow-400 tracking-widest uppercase drop-shadow-[0_0_45px_rgba(250,204,21,0.6)]">AUCTION COMPLETED</h1>
-          <div className="h-3 w-64 bg-gradient-to-r from-transparent via-yellow-500 to-transparent mx-auto mt-10 rounded-full"></div>
-          <p className="text-2xl lg:text-4xl text-gray-500 uppercase tracking-[0.6em] font-light mt-12 animate-pulse">Thank You For Watching</p>
+          <h1 style={IPL2027_TEXT_3D} className={`text-5xl lg:text-9xl font-black tracking-widest uppercase ${isIpl2027 ? 'text-white' : 'text-yellow-400'}`}>AUCTION COMPLETED</h1>
+          <div className={`h-2.5 w-80 mx-auto mt-10 rounded-full ${isIpl2027 ? 'bg-[#00e5ff]' : 'bg-yellow-500'}`}></div>
+          <p style={IPL2027_TEXT_3D} className={`text-2xl lg:text-4xl uppercase tracking-[0.6em] font-bold mt-12 animate-pulse ${isIpl2027 ? 'text-[#00f0ff]' : 'text-gray-400'}`}>Thank You For Watching</p>
         </div>
       </div>
       <Marquee show={!!(state.sponsorConfig?.showOnProjector && state.sponsors.length > 0)} content={marqueeContent} layout={state.projectorLayout} />
       <SpinWheelBroadcastOverlay target="PROJECTOR" />
     </div>
-  );
+    );
+  }
 
   if (display.status === 'WAITING' || !display.player) {
     const tName = state.tournamentName || "LIVE AUCTION";
     const tLogo = state.auctionLogoUrl || state.systemLogoUrl;
+    const isIpl2027 = state.projectorLayout === 'IPL_2027';
 
     return (
-      <div className={`h-screen w-full flex flex-col relative overflow-hidden ${state.projectorLayout === 'IPL' ? 'bg-[#020617]' : 'bg-gray-100'}`}>
+      <div className={`h-screen w-full flex flex-col relative overflow-hidden ${isIpl2027 ? 'bg-[#002b80]' : state.projectorLayout === 'IPL' ? 'bg-[#020617]' : 'bg-gray-100'}`}>
+        {isIpl2027 && <Ipl2027Backdrop />}
         <Header />
         <div className="flex-1 flex flex-col items-center justify-center p-10 z-10">
           <motion.div 
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className={`p-20 rounded-[4rem] shadow-[0_0_100px_rgba(59,130,246,0.3)] text-center border-4 relative overflow-hidden backdrop-blur-2xl ${state.projectorLayout === 'IPL' ? 'bg-slate-900/40 border-yellow-500/20' : 'bg-white border-gray-100'}`}
+            className={`p-14 lg:p-20 rounded-[4rem] text-center border-4 relative overflow-hidden ${isIpl2027 ? 'bg-[#002266] border-[#dce4f0] shadow-[0_20px_70px_rgba(0,0,0,0.7)]' : state.projectorLayout === 'IPL' ? 'bg-slate-900 border-yellow-500/40 shadow-[0_0_80px_rgba(59,130,246,0.3)]' : 'bg-white border-gray-200 shadow-2xl'}`}
           >
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-600/10 to-transparent pointer-events-none"></div>
-            
-            {tLogo && (
+            {isIpl2027 ? (
+              <div className="flex justify-center mb-8">
+                <Ipl2027Badge logoUrl={tLogo} sizeClass="w-36 h-36" />
+              </div>
+            ) : tLogo ? (
               <motion.img 
                 initial={{ y: -20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
@@ -910,18 +1207,18 @@ const ProjectorScreen: React.FC = () => {
                 className="h-32 w-auto mx-auto mb-10 object-contain drop-shadow-[0_0_20px_rgba(255,255,255,0.3)]" 
                 referrerPolicy="no-referrer"
               />
-            )}
+            ) : null}
             
-            <h1 className={`text-7xl lg:text-8xl font-black tracking-tighter mb-8 italic uppercase ${state.projectorLayout === 'IPL' ? 'golden-text glow-text-gold' : 'text-gray-900'}`}>
+            <h1 style={isIpl2027 ? IPL2027_TEXT_3D : undefined} className={`text-6xl lg:text-8xl font-black tracking-tighter mb-8 uppercase ${isIpl2027 ? 'text-white' : state.projectorLayout === 'IPL' ? 'italic golden-text glow-text-gold' : 'italic text-gray-900'}`}>
               {tName}
             </h1>
             
             <div className="flex flex-col items-center gap-4">
-               <div className={`h-1 w-48 rounded-full mb-4 ${state.projectorLayout === 'IPL' ? 'bg-yellow-500' : 'bg-gray-900'}`}></div>
-               <p className={`${state.projectorLayout === 'IPL' ? 'text-blue-400' : 'text-gray-500'} text-3xl animate-pulse font-black tracking-[0.2em] uppercase italic`}>
+               <div className={`h-1.5 w-64 rounded-full mb-4 ${isIpl2027 ? 'bg-[#c4005c] border border-[#dce4f0]' : state.projectorLayout === 'IPL' ? 'bg-yellow-500' : 'bg-gray-900'}`}></div>
+               <p style={isIpl2027 ? IPL2027_TEXT_3D : undefined} className={`${isIpl2027 ? 'text-[#00f0ff]' : state.projectorLayout === 'IPL' ? 'text-blue-400' : 'text-gray-500'} text-3xl animate-pulse font-black tracking-[0.2em] uppercase`}>
                  {state.status === AuctionStatus.NotStarted ? "AUCTION STARTING SOON" : "AWAITING SELECTION"}
                </p>
-               <p className="text-white/40 text-sm font-bold uppercase tracking-widest mt-4">Stay tuned for the next player</p>
+               <p className={`${isIpl2027 ? 'text-white/80' : 'text-gray-500'} text-sm font-bold uppercase tracking-widest mt-4`}>Stay tuned for the next player</p>
             </div>
           </motion.div>
         </div>
@@ -1346,6 +1643,404 @@ const ProjectorScreen: React.FC = () => {
                   </div>
               </div>
           )}
+
+          {layout === 'IPL_2027' && (() => {
+              const effectiveBase = player ? getEffectiveBasePrice(player, state.categories) : 0;
+              const maxSquad = state.maxPlayersPerTeam || 15;
+              const playerRole = player?.role || player?.speciality || 'PLAYER';
+              const playerCategory = player?.category || 'AUCTION POOL';
+              const playerNationality = (player?.nationality || '').trim();
+              const showTickerSpace = state.sponsorConfig?.showTickerOnProjector ?? state.sponsorConfig?.showHighlights ?? false;
+              const statusLabel = status === 'SOLD'
+                  ? (bidder ? `SOLD TO ${bidder.name}` : 'SOLD')
+                  : status === 'UNSOLD'
+                  ? 'UNSOLD'
+                  : bidder
+                  ? bidder.name
+                  : 'OPENING BID';
+              const teamCount = state.teams.length;
+              const purseCols = teamCount <= 4 ? Math.max(2, teamCount) : teamCount <= 6 ? 3 : teamCount <= 8 ? 4 : teamCount <= 10 ? 5 : 6;
+
+              return (
+                  <div className="h-full w-full bg-[#002b80] flex flex-col font-sans overflow-hidden relative text-white select-none">
+                      <Ipl2027Backdrop />
+                      <Header />
+
+                      <div className={`flex-1 flex flex-col justify-between px-8 lg:px-14 relative z-10 min-h-0 pt-2 ${showTickerSpace ? 'pb-14' : 'pb-5'}`}>
+                          <AnimatePresence mode="wait">
+                              <motion.div
+                                  key={player?.id || 'ipl2027-lot'}
+                                  initial={{ opacity: 0, y: 12 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.3, ease: 'easeOut' }}
+                                  className="w-full max-w-[1800px] mx-auto flex-1 flex flex-col justify-evenly gap-4 lg:gap-6 min-h-0"
+                              >
+                                  {/* Upper Row: Broadcast Orbital Portrait + Right Info Stack */}
+                                  <div className="flex items-center gap-10 lg:gap-16 min-h-0 px-2">
+                                      {/* Left Portrait Circle with Redesigned Broadcast Orbital Frame */}
+                                      <div className="relative shrink-0 flex items-center justify-center p-4">
+                                          <div className="relative w-[min(27vw,43vh)] h-[min(27vw,43vh)] flex items-center justify-center">
+                                              {/* Outer Slow-Rotating Metallic Stadium Arc & Diamond Compass Ring */}
+                                              <motion.svg
+                                                  animate={{ rotate: 360 }}
+                                                  transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+                                                  viewBox="0 0 280 280"
+                                                  className="absolute -inset-6 w-[calc(100%+3rem)] h-[calc(100%+3rem)] pointer-events-none"
+                                              >
+                                                  {/* 4 Sweeping Metallic Silver Stadium Arcs */}
+                                                  <circle
+                                                      cx="140"
+                                                      cy="140"
+                                                      r="132"
+                                                      fill="none"
+                                                      stroke="#dce4f0"
+                                                      strokeWidth="3.5"
+                                                      strokeDasharray="135 72"
+                                                      strokeLinecap="round"
+                                                  />
+                                                  {/* 4 Accent Cyan Brackets Offset */}
+                                                  <circle
+                                                      cx="140"
+                                                      cy="140"
+                                                      r="123"
+                                                      fill="none"
+                                                      stroke="#00f0ff"
+                                                      strokeWidth="4"
+                                                      strokeDasharray="55 138"
+                                                      strokeDashoffset="26"
+                                                      strokeLinecap="butt"
+                                                  />
+                                                  {/* 4 Cardinal Diamond Beacons */}
+                                                  <polygon points="140,2 146,8 140,14 134,8" fill="#00f0ff" />
+                                                  <polygon points="278,140 272,146 266,140 272,134" fill="#ff2e93" />
+                                                  <polygon points="140,278 134,272 140,266 146,272" fill="#00f0ff" />
+                                                  <polygon points="2,140 8,134 14,140 8,146" fill="#ff2e93" />
+                                              </motion.svg>
+
+                                              {/* Counter-Rotating Precision Segmented Turbine Ring */}
+                                              <motion.svg
+                                                  animate={{ rotate: -360 }}
+                                                  transition={{ duration: 16, repeat: Infinity, ease: 'linear' }}
+                                                  viewBox="0 0 260 260"
+                                                  className="absolute -inset-2.5 w-[calc(100%+1.25rem)] h-[calc(100%+1.25rem)] pointer-events-none"
+                                              >
+                                                  <circle
+                                                      cx="130"
+                                                      cy="130"
+                                                      r="124"
+                                                      fill="none"
+                                                      stroke="#ff2e93"
+                                                      strokeWidth="5"
+                                                      strokeDasharray="48 17"
+                                                      strokeLinecap="butt"
+                                                  />
+                                                  <circle
+                                                      cx="130"
+                                                      cy="130"
+                                                      r="116"
+                                                      fill="none"
+                                                      stroke="#00e5ff"
+                                                      strokeWidth="2.5"
+                                                      strokeDasharray="16 14.4"
+                                                      strokeLinecap="butt"
+                                                  />
+                                              </motion.svg>
+
+                                              {/* Inner Solid Cyan Bezel + Solid Royal Studio Frame */}
+                                              <div className="w-full h-full rounded-full p-2 bg-[#00c8eb] border-[3px] border-[#eef4fc] shadow-[0_10px_40px_rgba(0,0,0,0.65)] relative z-10">
+                                                  <div className="w-full h-full rounded-full border-[5px] border-[#002875] bg-[#003c75] overflow-hidden relative">
+                                                      <MediaImage src={player?.photoUrl} highRes loading="eager" className="w-full h-full object-cover object-top" referrerPolicy="no-referrer" alt={player?.name} />
+                                                      {status === 'UNSOLD' && (
+                                                          <div className="absolute inset-0 bg-[#9b0042]/90 flex items-center justify-center">
+                                                              <span style={IPL2027_TEXT_3D} className="text-white font-black text-3xl lg:text-4xl uppercase tracking-widest border-4 border-[#dce4f0] px-5 py-1.5 -rotate-12 shadow-2xl">UNSOLD</span>
+                                                          </div>
+                                                      )}
+                                                  </div>
+                                              </div>
+                                          </div>
+                                      </div>
+
+                                      {/* Right Broadcast Stack (Zoomed & Generously Spaced) */}
+                                      <div className="flex-1 min-w-0 flex flex-col justify-center gap-3.5 lg:gap-4">
+                                          {/* Player Name */}
+                                          <h2
+                                              style={IPL2027_TEXT_3D}
+                                              className="text-[clamp(2.4rem,4.3vw,5.1rem)] font-black uppercase tracking-tight text-white leading-none truncate pl-3"
+                                          >
+                                              {player?.name}
+                                          </h2>
+
+                                          {/* Solid Magenta Metallic-Trimmed Trapezoidal Banner */}
+                                          <div
+                                              className="p-[2.5px] bg-[#dce4f0] shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+                                              style={{ clipPath: 'polygon(0 0, 100% 0, 96.5% 100%, 3.5% 100%)' }}
+                                          >
+                                              <div
+                                                  className="bg-[#c4005c] px-10 lg:px-14 py-3 lg:py-4 flex items-center justify-between gap-8"
+                                                  style={{ clipPath: 'polygon(0 0, 100% 0, 96.5% 100%, 3.5% 100%)' }}
+                                              >
+                                                  <div className="min-w-0">
+                                                      <p style={IPL2027_TEXT_3D} className="text-2xl md:text-3xl lg:text-4xl font-black uppercase leading-tight text-white truncate">
+                                                          {playerNationality || playerCategory}
+                                                      </p>
+                                                      <p style={IPL2027_TEXT_3D} className="text-sm md:text-lg lg:text-xl font-extrabold uppercase tracking-wider text-cyan-100 truncate mt-0.5">
+                                                          {playerRole}
+                                                      </p>
+                                                  </div>
+
+                                                  <div className="h-12 w-[2px] bg-[#dce4f0]/80 shrink-0" />
+
+                                                  <div className="text-right shrink-0">
+                                                      <p style={IPL2027_TEXT_3D} className="text-lg md:text-2xl lg:text-3xl font-black uppercase tracking-wide text-white whitespace-nowrap">
+                                                          {playerNationality ? playerCategory : (
+                                                              !(state.hidePlayerNumbers || state.draftBoardState?.hidePlayerNumbers) && player?.jerseyNumber
+                                                                  ? `JERSEY #${player.jerseyNumber}`
+                                                                  : `BASE: ${formatIpl2027Amount(effectiveBase)}`
+                                                          )}
+                                                      </p>
+                                                  </div>
+                                              </div>
+                                          </div>
+
+                                          {/* Stacked Solid Cobalt-Blue Data Rows with Clean Inner Padding */}
+                                          <div className="flex flex-col gap-2.5 lg:gap-3 pt-1">
+                                              {/* Header Strip */}
+                                              <div className="grid grid-cols-[1.6fr_0.95fr_0.95fr] items-center rounded-xl border-2 border-[#dce4f0]/85 bg-[#00348c] px-7 lg:px-9 py-2 shadow-md">
+                                                  <span style={IPL2027_TEXT_3D} className="text-xs md:text-sm lg:text-base font-black uppercase tracking-wider text-cyan-200 pr-4">CATEGORY / LEADING TEAM</span>
+                                                  <span style={IPL2027_TEXT_3D} className="text-xs md:text-sm lg:text-base font-black uppercase tracking-wider text-center text-white border-l-2 border-[#dce4f0]/45 px-4">DETAIL / PURSE</span>
+                                                  <span style={IPL2027_TEXT_3D} className="text-xs md:text-sm lg:text-base font-black uppercase tracking-wider text-center text-white border-l-2 border-[#dce4f0]/45 px-4">VALUATION / SQUAD</span>
+                                              </div>
+
+                                              {/* Row 1: Category & Role & Base Price */}
+                                              <div className="grid grid-cols-[1.6fr_0.95fr_0.95fr] items-center rounded-xl border-2 border-[#dce4f0]/85 bg-[#0044b5] px-7 lg:px-9 py-2.5 lg:py-3 shadow-lg">
+                                                  <span style={IPL2027_TEXT_3D} className="text-lg md:text-2xl lg:text-[1.7rem] font-black uppercase tracking-tight text-white truncate pr-4">
+                                                      {playerCategory}
+                                                  </span>
+                                                  <span style={IPL2027_TEXT_3D} className="text-lg md:text-2xl lg:text-[1.7rem] font-black uppercase tracking-tight text-center text-white border-l-2 border-[#dce4f0]/45 truncate px-4">
+                                                      {playerRole}
+                                                  </span>
+                                                  <span style={IPL2027_TEXT_3D} className="text-lg md:text-2xl lg:text-[1.7rem] font-black uppercase tracking-tight text-center text-[#00f0ff] border-l-2 border-[#dce4f0]/45 tabular-nums whitespace-nowrap px-4">
+                                                      BASE {formatIpl2027Amount(effectiveBase)}
+                                                  </span>
+                                              </div>
+
+                                              {/* Row 2: Current Leading Team (FIT TO SECTION - FULL TEAM NAME, NO TRUNCATE) */}
+                                              <div className="grid grid-cols-[1.6fr_0.95fr_0.95fr] items-center rounded-xl border-2 border-[#dce4f0]/90 bg-[#004ec9] px-7 lg:px-9 py-2.5 lg:py-3 shadow-lg">
+                                                  <div className="flex items-center gap-3.5 min-w-0 pr-4">
+                                                      {bidder ? (
+                                                          <>
+                                                              {bidder.logoUrl ? (
+                                                                  <MediaImage src={bidder.logoUrl} className="w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-white p-0.5 object-contain shrink-0 border-2 border-[#dce4f0]" referrerPolicy="no-referrer" alt={bidder.name} />
+                                                              ) : (
+                                                                  <div className="w-10 h-10 rounded-full bg-[#c4005c] border border-[#dce4f0] flex items-center justify-center font-black text-base shrink-0">{bidder.name.charAt(0)}</div>
+                                                              )}
+                                                              <span
+                                                                  style={IPL2027_TEXT_3D}
+                                                                  className={`${getFitTeamTextClass(bidder.name, 'md')} font-black uppercase tracking-tight text-white whitespace-normal break-words leading-tight`}
+                                                              >
+                                                                  {bidder.name}
+                                                              </span>
+                                                          </>
+                                                      ) : (
+                                                          <span style={IPL2027_TEXT_3D} className="text-lg md:text-2xl lg:text-[1.7rem] font-black uppercase tracking-tight text-cyan-200">
+                                                              OPEN FOR BIDDING
+                                                          </span>
+                                                      )}
+                                                  </div>
+                                                  <span style={IPL2027_TEXT_3D} className="text-lg md:text-2xl lg:text-[1.7rem] font-black uppercase tracking-tight text-center text-white border-l-2 border-[#dce4f0]/45 tabular-nums px-4 whitespace-nowrap">
+                                                      {bidder ? `${formatIpl2027Amount(bidder.budget)} LEFT` : `${state.teams.length} TEAMS`}
+                                                  </span>
+                                                  <span style={IPL2027_TEXT_3D} className="text-lg md:text-2xl lg:text-[1.7rem] font-black uppercase tracking-tight text-center text-white border-l-2 border-[#dce4f0]/45 tabular-nums px-4 whitespace-nowrap">
+                                                      {bidder ? `${bidder.players?.length || 0}/${maxSquad} SQUAD` : `INC +${formatIpl2027Amount(state.bidIncrement || 0)}`}
+                                                  </span>
+                                              </div>
+                                          </div>
+                                      </div>
+                                  </div>
+
+                                  {/* Dual Beveled Solid Magenta Trapezoids with Metallic Borders (Price + Leading Team Name) */}
+                                  <div className="flex items-stretch gap-5 lg:gap-8 w-full px-2">
+                                      {/* Left Value Trapezoid */}
+                                      <div
+                                          className="w-[33%] shrink-0 p-[3px] bg-[#dce4f0] shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
+                                          style={{ clipPath: 'polygon(0 0, 100% 0, 92% 100%, 6% 100%)' }}
+                                      >
+                                          <div
+                                              className="h-full bg-[#c4005c] py-3 lg:py-4 px-10 lg:px-14 flex items-center justify-center"
+                                              style={{ clipPath: 'polygon(0 0, 100% 0, 92% 100%, 6% 100%)' }}
+                                          >
+                                              <motion.span
+                                                  key={bid}
+                                                  initial={{ scale: 1.1 }}
+                                                  animate={{ scale: 1 }}
+                                                  style={IPL2027_TEXT_3D}
+                                                  className="text-4xl md:text-5xl lg:text-6xl font-black text-white tabular-nums tracking-tight whitespace-nowrap"
+                                              >
+                                                  {formatIpl2027Amount(bid)}
+                                              </motion.span>
+                                          </div>
+                                      </div>
+
+                                      {/* Right Status Label Trapezoid (Shows Full Bidding Team Name + Logo) */}
+                                      <div
+                                          className="flex-1 min-w-0 p-[3px] bg-[#dce4f0] shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
+                                          style={{ clipPath: 'polygon(3.5% 0, 100% 0, 95.5% 100%, 0 100%)' }}
+                                      >
+                                          <div
+                                              className="h-full bg-[#c4005c] py-3 lg:py-4 px-12 lg:px-16 flex items-center justify-center gap-4"
+                                              style={{ clipPath: 'polygon(3.5% 0, 100% 0, 95.5% 100%, 0 100%)' }}
+                                          >
+                                              {bidder && status !== 'UNSOLD' && (
+                                                  bidder.logoUrl ? (
+                                                      <MediaImage src={bidder.logoUrl} className="w-11 h-11 lg:w-14 lg:h-14 rounded-full bg-white p-1 object-contain border-2 border-[#dce4f0] shrink-0" referrerPolicy="no-referrer" alt={bidder.name} />
+                                                  ) : (
+                                                      <div className="w-11 h-11 lg:w-14 lg:h-14 rounded-full bg-[#002875] border-2 border-[#dce4f0] flex items-center justify-center font-black text-lg text-white shrink-0">
+                                                          {bidder.name.charAt(0)}
+                                                      </div>
+                                                  )
+                                              )}
+                                              <span
+                                                  style={IPL2027_TEXT_3D}
+                                                  className={`${getFitTeamTextClass(statusLabel, 'lg')} font-black uppercase tracking-tight text-white text-center leading-tight whitespace-normal break-words`}
+                                              >
+                                                  {statusLabel}
+                                              </span>
+                                          </div>
+                                      </div>
+                                  </div>
+                              </motion.div>
+                          </AnimatePresence>
+
+                          {/* Bottom Fit-to-Page Remaining Team Purse Section with Clean Spacing */}
+                          {state.teams.length > 0 && (
+                              <div className="w-full max-w-[1800px] mx-auto shrink-0 bg-[#001d5c] border-2 border-[#dce4f0] rounded-2xl p-3.5 lg:p-4 shadow-[0_10px_35px_rgba(0,0,0,0.65)]">
+                                  <div className="flex items-center justify-between mb-3 px-2">
+                                      <div className="flex items-center gap-3">
+                                          <span
+                                              style={IPL2027_TEXT_3D}
+                                              className="bg-[#c4005c] border border-[#dce4f0] text-white text-xs lg:text-sm font-black uppercase tracking-[0.2em] px-4 py-1 rounded-md"
+                                          >
+                                              REMAINING TEAM PURSE
+                                          </span>
+                                          <span className="text-xs lg:text-sm font-black text-[#00f0ff] uppercase tracking-widest">
+                                              {state.teams.length} FRANCHISES
+                                          </span>
+                                      </div>
+                                      <span className="text-xs font-bold text-slate-200 uppercase tracking-widest">
+                                          MAX SQUAD: {maxSquad}
+                                      </span>
+                                  </div>
+
+                                  <div
+                                      className="grid gap-3"
+                                      style={{ gridTemplateColumns: `repeat(${purseCols}, minmax(0, 1fr))` }}
+                                  >
+                                      {state.teams.map((team) => {
+                                          const isLeading = bidder && String(bidder.id) === String(team.id);
+                                          return (
+                                              <div
+                                                  key={team.id}
+                                                  className={`rounded-xl border-2 px-3.5 py-2.5 flex items-center gap-3 transition-colors ${
+                                                      isLeading
+                                                          ? 'bg-[#b80054] border-[#00f0ff] shadow-[0_0_16px_rgba(0,240,255,0.4)]'
+                                                          : 'bg-[#003b9e] border-[#dce4f0]/65'
+                                                  }`}
+                                              >
+                                                  {team.logoUrl ? (
+                                                      <div className="w-9 h-9 lg:w-11 lg:h-11 rounded-full bg-white p-0.5 shrink-0 flex items-center justify-center border border-[#dce4f0]">
+                                                          <MediaImage src={team.logoUrl} className="w-full h-full object-contain rounded-full" alt={team.name} referrerPolicy="no-referrer" />
+                                                      </div>
+                                                  ) : (
+                                                      <div className="w-9 h-9 lg:w-11 lg:h-11 rounded-full bg-[#002266] border border-[#dce4f0] shrink-0 flex items-center justify-center font-black text-sm text-white">
+                                                          {team.name.charAt(0)}
+                                                      </div>
+                                                  )}
+                                                  <div className="min-w-0 flex-1">
+                                                      <p
+                                                          style={IPL2027_TEXT_3D}
+                                                          className={`${getFitTeamTextClass(team.name, 'sm')} font-black uppercase text-white whitespace-normal break-words leading-tight`}
+                                                      >
+                                                          {team.name}
+                                                      </p>
+                                                      <div className="flex items-center justify-between gap-2 mt-1">
+                                                          <span className={`font-black text-sm lg:text-base tabular-nums whitespace-nowrap ${isLeading ? 'text-[#00f0ff]' : 'text-[#fde047]'}`}>
+                                                              {formatIpl2027Amount(team.budget)}
+                                                          </span>
+                                                          <span className="text-[10px] lg:text-xs font-black text-white bg-[#001b52] px-2 py-0.5 rounded border border-[#dce4f0]/40 tabular-nums shrink-0">
+                                                              {team.players?.length || 0}/{maxSquad}
+                                                          </span>
+                                                      </div>
+                                                  </div>
+                                              </div>
+                                          );
+                                      })}
+                                  </div>
+                              </div>
+                          )}
+                      </div>
+
+                      {/* SOLD Full-Stage Celebration Overlay matching IPL 2027 Solid Metallic Palette */}
+                      <AnimatePresence>
+                          {showSoldOverlay && soldAnimationPlayer && status === 'SOLD' && (
+                              <motion.div
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-[#002266] px-8"
+                              >
+                                  <Ipl2027Backdrop />
+                                  <motion.div
+                                      initial={{ scale: 0.7, y: 40 }}
+                                      animate={{ scale: 1, y: 0 }}
+                                      transition={{ type: 'spring', stiffness: 220, damping: 20 }}
+                                      className="relative z-10 flex flex-col items-center max-w-5xl w-full"
+                                  >
+                                      <div
+                                          className="p-[3px] bg-[#dce4f0] shadow-[0_12px_45px_rgba(0,0,0,0.75)] mb-10"
+                                          style={{ clipPath: 'polygon(5% 0, 100% 0, 95% 100%, 0 100%)' }}
+                                      >
+                                          <div
+                                              className="bg-[#c4005c] px-24 py-5"
+                                              style={{ clipPath: 'polygon(5% 0, 100% 0, 95% 100%, 0 100%)' }}
+                                          >
+                                              <span style={IPL2027_TEXT_3D} className="text-7xl lg:text-9xl font-black uppercase tracking-widest text-white">
+                                                  SOLD
+                                              </span>
+                                          </div>
+                                      </div>
+
+                                      <div className="w-full rounded-[2.5rem] border-2 border-[#dce4f0] bg-[#00338d] p-8 lg:p-10 flex items-center justify-between gap-8 shadow-[0_20px_70px_rgba(0,0,0,0.75)]">
+                                          <div className="flex items-center gap-8 min-w-0 flex-1">
+                                              {soldAnimationPlayer.bidder?.logoUrl ? (
+                                                  <MediaImage src={soldAnimationPlayer.bidder.logoUrl} className="w-32 h-32 rounded-full bg-white p-3 object-contain border-4 border-[#dce4f0] shadow-2xl shrink-0" referrerPolicy="no-referrer" />
+                                              ) : (
+                                                  <div className="w-32 h-32 rounded-full bg-[#c4005c] border-4 border-[#dce4f0] flex items-center justify-center text-6xl font-black text-white shrink-0">
+                                                      {soldAnimationPlayer.bidder?.name?.charAt(0) || '?'}
+                                                  </div>
+                                              )}
+                                              <div className="min-w-0 flex-1">
+                                                  <p className="text-[#00f0ff] font-black uppercase tracking-[0.35em] text-sm mb-2">
+                                                      CONGRATULATIONS • {soldAnimationPlayer.player.name}
+                                                  </p>
+                                                  <h3 style={IPL2027_TEXT_3D} className={`${getFitTeamTextClass(soldAnimationPlayer.bidder?.name || 'FRANCHISE', 'lg')} font-black uppercase text-white tracking-tight whitespace-normal break-words leading-tight`}>
+                                                      {soldAnimationPlayer.bidder?.name || 'FRANCHISE'}
+                                                  </h3>
+                                              </div>
+                                          </div>
+                                          <div className="text-right shrink-0">
+                                              <p className="text-pink-200 font-black uppercase tracking-widest text-xs mb-1">FINAL PRICE</p>
+                                              <p style={IPL2027_TEXT_3D} className="text-5xl lg:text-7xl font-black text-[#00f0ff] tabular-nums">
+                                                  {formatIpl2027Amount(soldAnimationPlayer.bid)}
+                                              </p>
+                                          </div>
+                                      </div>
+                                  </motion.div>
+                              </motion.div>
+                          )}
+                      </AnimatePresence>
+                  </div>
+              );
+          })()}
 
           {layout === 'MODERN' && (
               <div className="h-full w-full bg-black flex flex-col font-sans overflow-hidden relative text-white">

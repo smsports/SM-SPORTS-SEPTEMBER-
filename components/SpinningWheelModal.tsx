@@ -1053,13 +1053,25 @@ export const SpinningWheelModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 <span>LUCKY DRAW WINNER</span>
               </div>
 
-              {winner.type === 'TEAM' ? (
+              {winner.type === 'TEAM' ? (() => {
+                const matchedTeam = teams.find(
+                  t => String(t.id) === String(winner.id) || (winner.name && t.name.trim().toLowerCase() === winner.name.trim().toLowerCase())
+                );
+                const teamLogo = matchedTeam?.logoUrl || winner.logoUrl || '';
+                return (
                 <div className="flex flex-col items-center">
-                  <div className="w-32 h-32 rounded-3xl bg-zinc-900 border-4 border-amber-500 p-3 shadow-2xl flex items-center justify-center mb-4 overflow-hidden">
-                    {winner.logoUrl ? (
-                      <MediaImage src={winner.logoUrl} alt={winner.name} className="max-w-full max-h-full object-contain drop-shadow-lg" />
+                  <div className="w-36 h-36 rounded-3xl bg-white border-4 border-amber-500 p-3 shadow-2xl flex items-center justify-center mb-4 overflow-hidden">
+                    {teamLogo ? (
+                      <MediaImage
+                        src={teamLogo}
+                        alt={winner.name}
+                        highRes
+                        loading="eager"
+                        className="w-full h-full object-contain drop-shadow-lg"
+                        fallbackElement={<Trophy className="w-16 h-16 text-amber-500" />}
+                      />
                     ) : (
-                      <Trophy className="w-16 h-16 text-amber-400" />
+                      <Trophy className="w-16 h-16 text-amber-500" />
                     )}
                   </div>
                   <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-400 mb-1">
@@ -1074,11 +1086,24 @@ export const SpinningWheelModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     </span>
                   )}
                 </div>
-              ) : winner.type === 'PLAYER' ? (
+                );
+              })() : winner.type === 'PLAYER' ? (() => {
+                const matchedPlayer = players.find(
+                  p => String(p.id) === String(winner.id) || (winner.name && p.name.trim().toLowerCase() === winner.name.trim().toLowerCase())
+                );
+                const playerPhoto = matchedPlayer?.photoUrl || winner.logoUrl || '';
+                return (
                 <div className="flex flex-col items-center">
-                  <div className="w-32 h-32 rounded-3xl bg-zinc-900 border-4 border-amber-500 p-1.5 shadow-2xl flex items-center justify-center mb-4 overflow-hidden">
-                    {winner.logoUrl ? (
-                      <MediaImage src={winner.logoUrl} alt={winner.name} className="w-full h-full object-cover rounded-2xl" />
+                  <div className="w-36 h-36 rounded-3xl bg-zinc-900 border-4 border-amber-500 p-1.5 shadow-2xl flex items-center justify-center mb-4 overflow-hidden">
+                    {playerPhoto ? (
+                      <MediaImage
+                        src={playerPhoto}
+                        alt={winner.name}
+                        highRes
+                        loading="eager"
+                        className="w-full h-full object-cover object-top rounded-2xl"
+                        fallbackElement={<User className="w-16 h-16 text-amber-400" />}
+                      />
                     ) : (
                       <User className="w-16 h-16 text-amber-400" />
                     )}
@@ -1108,7 +1133,8 @@ export const SpinningWheelModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     )}
                   </div>
                 </div>
-              ) : (
+                );
+              })() : (
                 <div className="flex flex-col items-center">
                   <div className="w-32 h-32 rounded-3xl bg-zinc-900 border-4 border-amber-500 p-3 shadow-2xl flex items-center justify-center mb-4 overflow-hidden relative group">
                     <div className="absolute inset-0 bg-gradient-to-tr from-amber-500/20 to-purple-500/20" />

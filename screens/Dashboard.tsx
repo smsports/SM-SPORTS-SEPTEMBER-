@@ -5,9 +5,9 @@ import TradingPanel from '../components/TradingPanel';
 import TeamPostAuctionView from '../components/TeamPostAuctionView';
 import AdminPostAuctionView from '../components/AdminPostAuctionView';
 import { useAuction } from '../hooks/useAuction';
-import { AuctionStatus, UserRole } from '../types';
+import { AuctionStatus, UserRole, ProjectorLayout, OBSLayout } from '../types';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, Wallet, Users, LogOut, Trophy, Home, ShieldAlert, ArrowRightLeft, Clock, CreditCard, CheckCircle, Shuffle, Calculator } from 'lucide-react';
+import { AlertCircle, Wallet, Users, LogOut, Trophy, Home, ShieldAlert, ArrowRightLeft, Clock, CreditCard, CheckCircle, Shuffle, Calculator, Monitor, Cast } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SpinningWheelModal } from '../components/SpinningWheelModal';
 import TeamStrategyCalculator from '../components/TeamStrategyCalculator';
@@ -19,7 +19,7 @@ import ThemeToggle from '../components/ThemeToggle';
 import { MediaImage } from '../components/MediaImage';
 
 const Dashboard: React.FC = () => {
-  const { state, userProfile, logout, error, joinAuction, updateAuctionType } = useAuction();
+  const { state, userProfile, logout, error, joinAuction, updateAuctionType, updateTheme } = useAuction();
   const getAutoDeleteRemainingDays = () => {
     if (state.isLifetime) return 'Lifetime (Never deleted)';
     const created = state.createdAt || Date.now();
@@ -210,7 +210,7 @@ const Dashboard: React.FC = () => {
           <div className={`${isDark ? 'text-accent' : 'text-accent'}`}>{isAdmin ? 'Admin Mode' : (isTeamOwner ? (state.auctionType === 'DRAFT_BOARD' ? 'Draft Board Active' : 'Live Bidding Enabled') : 'Read Only')}</div>
       </div>
 
-      <main className="flex-1 min-h-0 w-full px-2 sm:px-4 lg:px-5 pb-1 overflow-hidden flex flex-col">
+      <main className="flex-1 min-h-0 w-full px-2 sm:px-4 lg:px-5 pb-1 overflow-y-auto xl:overflow-hidden flex flex-col">
         {/* Plan Message Banner (Compact) */}
         {!state.isPaid && state.teams.length > 2 && userProfile?.role !== UserRole.SUPER_ADMIN ? (
           <div className={`mb-2 p-2.5 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 shrink-0 animate-pulse ${
@@ -267,6 +267,66 @@ const Dashboard: React.FC = () => {
                         )}
                     </button>
                 </div>
+
+                {/* Instant Broadcast Theme Quick Switcher (Projector + OBS) */}
+                {state.auctionType !== 'DRAFT_BOARD' && (
+                  <div className="flex flex-wrap items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-white/10 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await Promise.all([
+                          updateTheme('PROJECTOR', 'IPL_2027'),
+                          updateTheme('OBS', 'IPL_2027')
+                        ]);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 border ${
+                        state.projectorLayout === 'IPL_2027' && state.obsLayout === 'IPL_2027'
+                          ? 'bg-gradient-to-r from-[#d6006b] to-[#005be0] border-[#00f0ff] text-white shadow-md shadow-[#d6006b]/30'
+                          : 'bg-white/5 border-white/10 text-pink-200 hover:bg-gradient-to-r hover:from-[#d6006b]/80 hover:to-[#005be0]/80 hover:text-white'
+                      }`}
+                      title="Switch both Projector and OBS Overlay to IPL 2027 theme"
+                    >
+                      🏏 IPL 2027
+                    </button>
+
+                    <label className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-[9px] font-black uppercase tracking-wider text-slate-300">
+                      <Monitor className="w-3 h-3 text-cyan-400 shrink-0" />
+                      <span className="hidden md:inline text-slate-400">Proj:</span>
+                      <select
+                        value={state.projectorLayout || 'STANDARD'}
+                        onChange={(e) => updateTheme('PROJECTOR', e.target.value as ProjectorLayout)}
+                        aria-label="Projector Theme"
+                        className="bg-transparent text-white font-black uppercase text-[9px] focus:outline-none cursor-pointer pr-1"
+                      >
+                        <option value="STANDARD" className="bg-slate-900 text-white">Standard</option>
+                        <option value="IPL" className="bg-slate-900 text-white">IPL Classic</option>
+                        <option value="IPL_2027" className="bg-slate-900 text-white">IPL 2027</option>
+                        <option value="MODERN" className="bg-slate-900 text-white">Modern</option>
+                        <option value="ADVAYA" className="bg-slate-900 text-white">Advaya</option>
+                        <option value="NEON" className="bg-slate-900 text-white">Neon</option>
+                        <option value="FUTURISTIC" className="bg-slate-900 text-white">Futuristic</option>
+                      </select>
+                    </label>
+
+                    <label className="flex items-center gap-1 bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-[9px] font-black uppercase tracking-wider text-slate-300">
+                      <Cast className="w-3 h-3 text-pink-400 shrink-0" />
+                      <span className="hidden md:inline text-slate-400">OBS:</span>
+                      <select
+                        value={state.obsLayout || 'STANDARD'}
+                        onChange={(e) => updateTheme('OBS', e.target.value as OBSLayout)}
+                        aria-label="OBS Theme"
+                        className="bg-transparent text-white font-black uppercase text-[9px] focus:outline-none cursor-pointer pr-1"
+                      >
+                        <option value="STANDARD" className="bg-slate-900 text-white">Purple (Standard)</option>
+                        <option value="EMERALD_GOLD" className="bg-slate-900 text-white">Green (Emerald Gold)</option>
+                        <option value="IPL_2027" className="bg-slate-900 text-white">IPL 2027</option>
+                        <option value="ADVAYA" className="bg-slate-900 text-white">Advaya</option>
+                        <option value="MINIMAL" className="bg-slate-900 text-white">Minimal</option>
+                        <option value="VERTICAL" className="bg-slate-900 text-white">Vertical</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
 
                 {/* Instant Auction Style Switcher for Admin */}
                 <div className="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-white/10 shadow-lg">

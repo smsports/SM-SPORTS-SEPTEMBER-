@@ -2023,13 +2023,154 @@ const AuctionManage: React.FC = () => {
                 });
             }
 
-            const actualPlayersPerPage = playersPerPage === 'LIST' ? 14 : (playersPerPage as number);
+            const actualPlayersPerPage = playersPerPage === 'LIST' ? 13 : (playersPerPage as number);
             
             interface PDFPageData {
                 category: string;
                 players: any[];
                 globalStartIndex: number;
             }
+
+            const buildManageListMeasureHtml = (
+                reg: any,
+                playerNum: string | number,
+                showHeader: boolean,
+                currentCat: string
+            ) => {
+                const extraFields = [
+                    { id: 'jerseyName', label: 'Jersey Name', value: reg.jerseyName },
+                    { id: 'jerseyNumber', label: 'Jersey Number', value: reg.jerseyNumber },
+                    { id: 'jerseySize', label: 'Jersey Size', value: reg.jerseySize },
+                    ...(regConfig.customFields || []).map(f => ({ id: `cf_${f.id}`, label: f.label, value: (reg as any)[f.id] }))
+                ].filter(f => selectedFields.includes(f.id));
+
+                const headerHtml = showHeader
+                    ? `<div style="padding: 2mm 4mm; background: #3b82f6; border-radius: 1.5mm; font-size: 9pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; margin-bottom: 1mm; flex-shrink: 0; font-family: sans-serif;">Category: ${currentCat}</div>`
+                    : '';
+
+                const rowHtml = `
+                    <div style="
+                        border: 1px solid #f1f5f9;
+                        border-radius: 2mm;
+                        padding: 1.6mm 3.5mm;
+                        display: flex;
+                        align-items: center;
+                        gap: 4mm;
+                        flex-shrink: 0;
+                        box-sizing: border-box;
+                        font-family: sans-serif;
+                    ">
+                        <div style="font-size: 10pt; font-weight: 900; width: 10mm;">#${playerNum}</div>
+                        ${selectedFields.includes('profilePic') ? `<div style="width: 10mm; height: 10mm; flex-shrink: 0;"></div>` : ''}
+                        <div style="flex: 1; min-width: 0;">
+                            ${selectedFields.includes('fullName') ? `<h3 style="margin: 0; font-size: 10pt; font-weight: 900; text-transform: uppercase; line-height: 1.2; padding: 0.5mm 0;">${reg.fullName}</h3>` : ''}
+                            <p style="margin: 0; font-size: 7pt; font-weight: 700;">
+                                ${[
+                                    selectedFields.includes('playerType') ? reg.playerType : null,
+                                    selectedFields.includes('mobile') ? reg.mobile : null
+                                ].filter(Boolean).join(' • ')}
+                            </p>
+                        </div>
+                        <div style="display: flex; gap: 4mm; flex-wrap: wrap; justify-content: flex-end;">
+                            ${extraFields.slice(0, 8).map(field => `
+                                <div style="text-align: right; min-width: 15mm;">
+                                    <p style="margin: 0; font-size: 5pt; font-weight: 900; text-transform: uppercase;">${field.label}</p>
+                                    <p style="margin: 0; font-size: 8pt; font-weight: 700;">${field.value || '-'}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                return { headerHtml, rowHtml };
+            };
+
+            const packManageMeasuredListPages = (
+                items: { reg: any; globalIdx: number }[],
+                categoryLabel: string
+            ): PDFPageData[] => {
+                if (items.length === 0) return [];
+                const ruler = document.createElement('div');
+                ruler.style.height = '230mm';
+                ruler.style.position = 'absolute';
+                ruler.style.visibility = 'hidden';
+
+                const measureBox = document.createElement('div');
+                measureBox.style.width = '190mm';
+                measureBox.style.display = 'flex';
+                measureBox.style.flexDirection = 'column';
+                measureBox.style.gap = '1.5mm';
+                measureBox.style.boxSizing = 'border-box';
+                measureBox.style.fontFamily = 'sans-serif';
+                measureBox.style.visibility = 'hidden';
+
+                pdfContainer.appendChild(ruler);
+                pdfContainer.appendChild(measureBox);
+                const maxListPx = ruler.getBoundingClientRect().height || 869;
+
+                const result: PDFPageData[] = [];
+                let currentItems: { reg: any; globalIdx: number }[] = [];
+
+                for (const item of items) {
+                    const currentCat = playerCategoryMap[item.reg.id] || item.reg.category || 'Uncategorized';
+                    const prevItem = currentItems.length > 0 ? currentItems[currentItems.length - 1] : null;
+                    const prevCat = prevItem ? (playerCategoryMap[prevItem.reg.id] || prevItem.reg.category || 'Uncategorized') : null;
+                    const showHeader = exportCategorizedPDF && currentCat !== prevCat;
+                    const pNum = (item.reg.playerNumber !== undefined && item.reg.playerNumber !== null && item.reg.playerNumber !== "")
+                        ? item.reg.playerNumber
+                        : (item.globalIdx + 1);
+
+                    const { headerHtml, rowHtml } = buildManageListMeasureHtml(item.reg, pNum, showHeader, currentCat);
+                    const addedNodes: Element[] = [];
+                    if (headerHtml) {
+                        const tmpH = document.createElement('div');
+                        tmpH.innerHTML = headerHtml.trim();
+                        if (tmpH.firstElementChild) {
+                            measureBox.appendChild(tmpH.firstElementChild);
+                            addedNodes.push(measureBox.lastElementChild!);
+                        }
+                    }
+                    const tmpR = document.createElement('div');
+                    tmpR.innerHTML = rowHtml.trim();
+                    if (tmpR.firstElementChild) {
+                        measureBox.appendChild(tmpR.firstElementChild);
+                        addedNodes.push(measureBox.lastElementChild!);
+                    }
+
+                    if (measureBox.scrollHeight > maxListPx && currentItems.length > 0) {
+                        addedNodes.forEach(n => n.remove());
+                        result.push({
+                            category: categoryLabel,
+                            players: currentItems.map(ci => ci.reg),
+                            globalStartIndex: currentItems[0].globalIdx
+                        });
+                        measureBox.innerHTML = '';
+                        currentItems = [item];
+
+                        const fresh = buildManageListMeasureHtml(item.reg, pNum, exportCategorizedPDF, currentCat);
+                        if (fresh.headerHtml) {
+                            const tmpH2 = document.createElement('div');
+                            tmpH2.innerHTML = fresh.headerHtml.trim();
+                            if (tmpH2.firstElementChild) measureBox.appendChild(tmpH2.firstElementChild);
+                        }
+                        const tmpR2 = document.createElement('div');
+                        tmpR2.innerHTML = fresh.rowHtml.trim();
+                        if (tmpR2.firstElementChild) measureBox.appendChild(tmpR2.firstElementChild);
+                    } else {
+                        currentItems.push(item);
+                    }
+                }
+
+                if (currentItems.length > 0) {
+                    result.push({
+                        category: categoryLabel,
+                        players: currentItems.map(ci => ci.reg),
+                        globalStartIndex: currentItems[0].globalIdx
+                    });
+                }
+
+                pdfContainer.innerHTML = '';
+                return result;
+            };
             
             const pagesToRender: PDFPageData[] = [];
             if (sortedRegistrations.length > 0) {
@@ -2048,16 +2189,27 @@ const AuctionManage: React.FC = () => {
 
                     categoriesInOrder.forEach(cat => {
                         const catPlayers = groups[cat];
-                        const catPages = Math.ceil(catPlayers.length / actualPlayersPerPage);
-                        for (let i = 0; i < catPages; i++) {
-                            const chunk = catPlayers.slice(i * actualPlayersPerPage, (i + 1) * actualPlayersPerPage);
-                            pagesToRender.push({
-                                category: cat,
-                                players: chunk.map(cp => cp.reg),
-                                globalStartIndex: chunk[0].globalIdx
-                            });
+                        if (playersPerPage === 'LIST') {
+                            pagesToRender.push(...packManageMeasuredListPages(catPlayers, cat));
+                        } else {
+                            const catPages = Math.ceil(catPlayers.length / actualPlayersPerPage);
+                            for (let i = 0; i < catPages; i++) {
+                                const chunk = catPlayers.slice(i * actualPlayersPerPage, (i + 1) * actualPlayersPerPage);
+                                pagesToRender.push({
+                                    category: cat,
+                                    players: chunk.map(cp => cp.reg),
+                                    globalStartIndex: chunk[0].globalIdx
+                                });
+                            }
                         }
                     });
+                } else if (playersPerPage === 'LIST') {
+                    pagesToRender.push(
+                        ...packManageMeasuredListPages(
+                            sortedRegistrations.map((reg, idx) => ({ reg, globalIdx: idx })),
+                            'All'
+                        )
+                    );
                 } else {
                     const totalPages = Math.ceil(sortedRegistrations.length / actualPlayersPerPage);
                     for (let i = 0; i < totalPages; i++) {
@@ -2179,23 +2331,23 @@ const AuctionManage: React.FC = () => {
 
                         <!-- Players Grid -->
                         <div style="
-                            height: 238mm;
-                            max-height: 238mm;
+                            height: 236mm;
+                            max-height: 236mm;
                             display: ${playersPerPage === 'LIST' ? 'flex' : 'grid'};
                             ${playersPerPage === 'LIST' ? 'flex-direction: column;' : ''}
                             grid-template-columns: repeat(${gridCols}, 1fr);
                             grid-template-rows: ${gridRows};
-                            gap: 2mm;
+                            gap: ${playersPerPage === 'LIST' ? '1.5mm' : '2mm'};
                             align-content: start;
                             min-height: 0;
                             box-sizing: border-box;
                             overflow: hidden;
                         ">
                             ${pageRegs.map((reg, idx) => {
-                                const currentCat = playerCategoryMap[reg.id] || 'Uncategorized';
+                                const currentCat = playerCategoryMap[reg.id] || reg.category || 'Uncategorized';
                                 // Show category header only if category changed
                                 const prevReg = idx > 0 ? pageRegs[idx - 1] : null;
-                                const prevCat = prevReg ? (playerCategoryMap[prevReg.id] || 'Uncategorized') : null;
+                                const prevCat = prevReg ? (playerCategoryMap[prevReg.id] || prevReg.category || 'Uncategorized') : null;
                                 const showHeader = exportCategorizedPDF && currentCat !== prevCat;
 
                                 const playerNum = (reg.playerNumber !== undefined && reg.playerNumber !== null && reg.playerNumber !== "") ? reg.playerNumber : (globalStartIndex + idx + 1);
@@ -2218,11 +2370,12 @@ const AuctionManage: React.FC = () => {
                                         background: ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.03)' : '#f9fafb'};
                                         border: 1px solid ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.1)' : '#f1f5f9'};
                                         border-radius: 2mm;
-                                        padding: 2mm 4mm;
+                                        padding: 1.6mm 3.5mm;
                                         display: flex;
                                         align-items: center;
                                         gap: 4mm;
-                                        margin-bottom: 1mm;
+                                        flex-shrink: 0;
+                                        box-sizing: border-box;
                                     ">
                                         <div style="font-size: 10pt; font-weight: 900; width: 10mm; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'};">#${playerNum}</div>
                                         ${selectedFields.includes('profilePic') ? `
@@ -2235,7 +2388,7 @@ const AuctionManage: React.FC = () => {
                                             </div>
                                         ` : ''}
                                         <div style="flex: 1; min-width: 0;">
-                                            ${selectedFields.includes('fullName') ? `<h3 style="margin: 0; font-size: 10pt; font-weight: 900; text-transform: uppercase; line-height: 1.2; padding: 1mm 0;">${reg.fullName}</h3>` : ''}
+                                            ${selectedFields.includes('fullName') ? `<h3 style="margin: 0; font-size: 10pt; font-weight: 900; text-transform: uppercase; line-height: 1.2; padding: 0.5mm 0;">${reg.fullName}</h3>` : ''}
                                             <p style="margin: 0; font-size: 7pt; font-weight: 700; opacity: 0.6;">
                                                 ${[
                                                     selectedFields.includes('playerType') ? reg.playerType : null,
@@ -2344,7 +2497,7 @@ const AuctionManage: React.FC = () => {
 
                                 return `
                                     ${showHeader ? `
-                                        <div style="grid-column: 1 / -1; padding: 2mm 4mm; background: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; color: ${pdfTheme === 'ADVAYA' ? '#000000' : '#ffffff'}; border-radius: 1.5mm; font-size: 9pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; margin-bottom: 2mm; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                        <div style="grid-column: 1 / -1; padding: 2mm 4mm; background: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'}; color: ${pdfTheme === 'ADVAYA' ? '#000000' : '#ffffff'}; border-radius: 1.5mm; font-size: 9pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; margin-bottom: ${isList ? '1mm' : '2mm'}; flex-shrink: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
                                             Category: ${currentCat}
                                         </div>
                                     ` : ''}
@@ -2354,13 +2507,13 @@ const AuctionManage: React.FC = () => {
                         </div>
 
                         <!-- Footer -->
-                        <div style="margin-top: 4mm; padding-top: 3mm; border-top: 1px solid ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.1)' : '#f1f5f9'}; display: flex; justify-content: space-between; align-items: center; opacity: 0.6; position: relative; z-index: 10;">
+                        <div style="margin-top: auto; padding-top: 2.5mm; border-top: 1px solid ${pdfTheme === 'ADVAYA' ? 'rgba(251,191,36,0.1)' : '#f1f5f9'}; display: flex; justify-content: space-between; align-items: center; opacity: 0.6; position: relative; z-index: 10; flex-shrink: 0; height: 12mm; box-sizing: border-box;">
                             <div>
-                                <p style="font-size: 8pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">Generated by SM Sports Registry</p>
-                                <p style="font-size: 7pt; font-weight: 700; margin-top: 0.5mm;">Official Tournament Document • ${new Date().toLocaleDateString()}</p>
+                                <p style="font-size: 8pt; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin: 0;">Generated by SM Sports Registry</p>
+                                <p style="font-size: 7pt; font-weight: 700; margin: 0.5mm 0 0 0;">Official Tournament Document • ${new Date().toLocaleDateString()}</p>
                             </div>
                             <div style="text-align: right;">
-                                <p style="font-size: 9pt; font-weight: 900; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'};">PAGE ${pageIndex + 1} OF ${totalPages}</p>
+                                <p style="font-size: 9pt; font-weight: 900; margin: 0; color: ${pdfTheme === 'ADVAYA' ? '#fbbf24' : '#3b82f6'};">PAGE ${pageIndex + 1} OF ${totalPages}</p>
                             </div>
                         </div>
                     </div>

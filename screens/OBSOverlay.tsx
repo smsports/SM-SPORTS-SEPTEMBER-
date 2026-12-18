@@ -19,32 +19,40 @@ interface OverlayState {
     status: 'WAITING' | 'LIVE' | 'SOLD' | 'UNSOLD' | 'FINISHED';
 }
 
-const Marquee = React.memo(({ content, show, layout }: { content: string[], show: boolean, layout?: string }) => {
+const Marquee = React.memo(({ content, show, layout, aboveTicker }: { content: string[], show: boolean, layout?: string, aboveTicker?: boolean }) => {
     if (!show || content.length === 0) return null;
-    let bgClass = "bg-gradient-to-r from-blue-950/90 via-indigo-950/90 to-blue-950/90";
-    let borderClass = "border-t-2 border-cyan-500/50";
+    let bgClass = "bg-[#001b4d]";
+    let borderClass = "border-t-2 border-cyan-400";
     let iconColor = "text-cyan-400";
     
     if (layout === 'ADVAYA') {
-        bgClass = "bg-black/95";
-        borderClass = "border-t-2 border-yellow-500/50 shadow-[0_-10px_20px_rgba(234,179,8,0.2)]";
+        bgClass = "bg-black";
+        borderClass = "border-t-2 border-yellow-500 shadow-[0_-10px_20px_rgba(234,179,8,0.2)]";
         iconColor = "text-yellow-500";
+    } else if (layout === 'IPL') {
+        bgClass = "bg-[#0a153a]";
+        borderClass = "border-t-2 border-[#fbbf24] shadow-[0_-8px_24px_rgba(0,0,0,0.65)]";
+        iconColor = "text-[#fbbf24]";
+    } else if (layout === 'IPL_2027') {
+        bgClass = "bg-[#001f66]";
+        borderClass = "border-t-2 border-[#dce4f0] shadow-[0_-6px_25px_rgba(0,0,0,0.65)]";
+        iconColor = "text-[#ff2e93]";
     }
     
     return (
-          <div className={`fixed bottom-0 left-0 w-full ${bgClass} backdrop-blur-md text-white py-1.5 overflow-hidden whitespace-nowrap z-50 shadow-2xl ${borderClass}`}>
+          <div className={`fixed ${aboveTicker ? 'bottom-10' : 'bottom-0'} left-0 w-full ${bgClass} text-white py-1.5 overflow-hidden whitespace-nowrap z-50 shadow-2xl ${borderClass}`}>
               <div className="flex animate-marquee w-max will-change-transform">
                   <div className="flex shrink-0 items-center">
                     {content.map((text, i) => (
                         <span key={i} className="mx-12 font-bold text-xl tracking-wider flex items-center uppercase">
-                            <span className={`${iconColor} mr-4 text-base opacity-80`}>◆</span> {text}
+                            <span className={`${iconColor} mr-4 text-base`}>◆</span> {text}
                         </span>
                     ))}
                   </div>
                   <div className="flex shrink-0 items-center">
                     {content.map((text, i) => (
                         <span key={`dup-${i}`} className="mx-12 font-bold text-xl tracking-wider flex items-center uppercase">
-                            <span className={`${iconColor} mr-4 text-base opacity-80`}>◆</span> {text}
+                            <span className={`${iconColor} mr-4 text-base`}>◆</span> {text}
                         </span>
                     ))}
                   </div>
@@ -69,6 +77,34 @@ const SponsorLogo = React.memo(({ show, currentSponsor, sponsorsCount }: { show:
     )
 ));
 
+const formatIpl2027ObsAmount = (amount: number): string => {
+    const val = Number(amount) || 0;
+    if (val >= 10000000) return `₹ ${(val / 10000000).toFixed(2)} Cr`;
+    if (val >= 100000) return `₹ ${(val / 100000).toFixed(val % 100000 === 0 ? 0 : 2)} L`;
+    return `₹ ${val.toLocaleString()}`;
+};
+
+const IPL2027_OBS_TEXT_3D: React.CSSProperties = {
+    textShadow: '0 2px 0 #1e293b, 0 4px 0 #091229, 0 6px 14px rgba(0, 0, 0, 0.85)',
+};
+
+const getObsFitTeamTextClass = (name: string, scale: 'lg' | 'md' | 'sm' = 'md'): string => {
+    const len = (name || '').trim().length;
+    if (scale === 'lg') {
+        if (len <= 14) return 'text-2xl md:text-3xl';
+        if (len <= 24) return 'text-xl md:text-2xl';
+        return 'text-base md:text-lg';
+    }
+    if (scale === 'md') {
+        if (len <= 14) return 'text-base md:text-lg';
+        if (len <= 24) return 'text-sm md:text-base';
+        return 'text-xs md:text-sm';
+    }
+    if (len <= 14) return 'text-xs md:text-sm';
+    if (len <= 24) return 'text-[11px] md:text-xs';
+    return 'text-[10px] md:text-[11px]';
+};
+
 const IPLTicker = React.memo(({ teams, systemLogoUrl }: { teams: Team[], systemLogoUrl?: string }) => {
     const sortedTeams = useMemo(() => [...teams].sort((a,b) => b.budget - a.budget), [teams]);
     const topSold = useMemo(() => teams.flatMap(t => t.players).sort((a,b) => (b.soldPrice || 0) - (a.soldPrice || 0)).slice(0, 5), [teams]);
@@ -88,17 +124,17 @@ const IPLTicker = React.memo(({ teams, systemLogoUrl }: { teams: Team[], systemL
     }, [sortedTeams.length, viewMode, topSold.length]);
 
     if (sortedTeams.length === 0) return null;
-    const t = sortedTeams[currentIndex];
-    const top = topSold[Math.floor(Math.random() * topSold.length)];
+    const t = sortedTeams[currentIndex] || sortedTeams[0];
+    const top = topSold.length > 0 ? topSold[currentIndex % topSold.length] : null;
 
     return (
-        <div className="fixed bottom-0 left-0 w-full bg-[#001c4b] h-10 flex items-center border-t-2 border-[#fbbf24]/50 z-[100] font-sans shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
-            <div className="bg-[#fbbf24] h-full px-8 flex items-center shrink-0 skew-x-[-15deg] -ml-4 pr-12 relative z-20 shadow-[10px_0_20px_rgba(0,0,0,0.4)]">
-                <span className="text-black font-black text-[10px] uppercase tracking-widest italic skew-x-[15deg]">
+        <div className="fixed bottom-0 left-0 w-full bg-[#001c4b] h-10 flex items-center border-t-2 border-[#fbbf24] z-[100] font-sans shadow-[0_-10px_30px_rgba(0,0,0,0.65)]">
+            <div className="bg-[#fbbf24] h-full px-8 flex items-center shrink-0 skew-x-[-15deg] -ml-4 pr-12 relative z-20 shadow-[10px_0_20px_rgba(0,0,0,0.4)] border-r-2 border-white">
+                <span className="text-[#001c4b] font-black text-[11px] uppercase tracking-widest italic skew-x-[15deg]">
                     {viewMode === 'PURSE' ? 'Purse Remaining' : 'Tournament Top Buy'}
                 </span>
             </div>
-            <div className="flex-1 overflow-hidden relative h-full">
+            <div className="flex-1 overflow-hidden relative h-full bg-[#001c4b]">
                 <AnimatePresence mode="wait">
                    <motion.div 
                        key={viewMode === 'PURSE' ? `purse-${t?.id}` : `top-${top?.id}`}
@@ -107,21 +143,21 @@ const IPLTicker = React.memo(({ teams, systemLogoUrl }: { teams: Team[], systemL
                        exit={{ y: -30, opacity: 0 }}
                        className="flex items-center justify-between px-10 h-full w-full"
                    >
-                       {viewMode === 'PURSE' ? (
+                       {viewMode === 'PURSE' || !top ? (
                            <>
-                               <div className="flex items-center gap-3 italic">
-                                   <div className="bg-white p-1 rounded-full shadow-lg">
+                               <div className="flex items-center gap-3 italic min-w-0">
+                                   <div className="bg-white p-1 rounded-full shadow-lg shrink-0">
                                        <MediaImage src={t.logoUrl} className="w-4 h-4 object-contain" />
                                    </div>
-                                   <span className="text-white font-black text-xs uppercase tracking-tighter">{t.name}</span>
+                                   <span className="text-white font-black text-xs uppercase tracking-tight">{t.name}</span>
                                </div>
-                               <div className="flex items-center gap-6">
+                               <div className="flex items-center gap-6 shrink-0">
                                    <span className="text-[#fbbf24] font-black text-sm uppercase tracking-tighter italic drop-shadow-md">
                                        ₹ {t.budget >= 10000000 ? (t.budget/10000000).toFixed(2) + 'Cr' : (t.budget/100000).toFixed(2) + 'Lks'}
                                    </span>
-                                   <div className="flex items-center gap-1.5 bg-white/5 px-2 py-0.5 rounded border border-white/5">
-                                       <User className="w-2.5 h-2.5 text-white/40" />
-                                       <span className="text-white/80 font-bold text-[9px] uppercase tracking-widest leading-none">
+                                   <div className="flex items-center gap-1.5 bg-[#0a153a] px-2.5 py-0.5 rounded border border-[#fbbf24]/40">
+                                       <User className="w-2.5 h-2.5 text-[#fbbf24]" />
+                                       <span className="text-white font-bold text-[9px] uppercase tracking-widest leading-none">
                                            {t.players.length} Signed
                                        </span>
                                    </div>
@@ -134,40 +170,47 @@ const IPLTicker = React.memo(({ teams, systemLogoUrl }: { teams: Team[], systemL
                                </div>
                                <div className="flex items-center gap-4">
                                    <span className="text-[#fbbf24] font-black text-sm uppercase tracking-tighter italic">₹ {(top.soldPrice || 0) >= 10000000 ? ((top.soldPrice || 0)/10000000).toFixed(2) + 'Cr' : ((top.soldPrice || 0)/100000).toFixed(2) + 'Lks'}</span>
-                                   <span className="text-white/40 font-bold text-[9px] uppercase italic">To {top.soldTo}</span>
+                                   <span className="text-white/80 font-bold text-[10px] uppercase italic">To {top.soldTo}</span>
                                </div>
                            </>
                        )}
                    </motion.div>
                 </AnimatePresence>
             </div>
-            <div className="h-full bg-black/40 px-6 flex items-center border-l border-white/10 shrink-0">
+            <div className="h-full bg-[#0a153a] px-6 flex items-center border-l-2 border-[#fbbf24]/50 shrink-0">
                 <div className="flex flex-col items-end mr-3">
                     <span className="text-[8px] font-black text-[#fbbf24] uppercase tracking-[0.2em] italic leading-none">Live Auction</span>
-                    <span className="text-[8px] font-black text-white/20 uppercase tracking-[0.2em] italic leading-none mt-0.5">VERSION 2.0</span>
+                    <span className="text-[8px] font-black text-white/60 uppercase tracking-[0.2em] italic leading-none mt-0.5">BROADCAST</span>
                 </div>
-                {systemLogoUrl && <MediaImage src={systemLogoUrl} className="h-6 object-contain opacity-50 contrast-125" />}
+                {systemLogoUrl && <MediaImage src={systemLogoUrl} className="h-6 object-contain contrast-125" />}
             </div>
         </div>
     );
 });
 
-const OverlayCard = React.memo(({ children, title, tickerShow, tickerContent, layout, currentSponsor, sponsorsCount, showSponsor }: any) => (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center relative p-12 bg-transparent">
+const OverlayCard = React.memo(({ children, title, tickerShow, tickerContent, layout, currentSponsor, sponsorsCount, showSponsor }: any) => {
+    const isIpl2027 = layout === 'IPL_2027';
+    return (
+    <div className="min-h-screen w-full flex flex-col items-center justify-center relative p-10 bg-transparent">
         <SponsorLogo show={showSponsor} currentSponsor={currentSponsor} sponsorsCount={sponsorsCount} />
-        <div className="bg-gradient-to-br from-[#0f172a]/95 via-[#020617]/95 to-black/95 backdrop-blur-2xl rounded-[2.5rem] border-2 border-cyan-500/40 shadow-[0_0_80px_rgba(6,182,212,0.25)] p-0 w-full max-w-6xl animate-slide-up overflow-hidden relative mt-20">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,_#1e293b_0%,_transparent_100%)] opacity-20"></div>
-            <div className="bg-gradient-to-r from-blue-900/50 via-indigo-900/50 to-blue-900/50 px-10 py-6 border-b-2 border-cyan-500/30 flex items-center justify-center relative">
-                <div className="absolute left-0 top-0 h-full w-3 bg-cyan-500 shadow-[0_0_20px_rgba(6,182,212,0.6)]"></div>
-                <h1 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-cyan-400 uppercase tracking-[0.2em] drop-shadow-lg text-center italic">{title}</h1>
+        <div className={`${isIpl2027 ? 'bg-[#002266] border-2 border-[#dce4f0] shadow-[0_20px_70px_rgba(0,0,0,0.85)]' : 'bg-[#0b1326] border-2 border-[#38bdf8] shadow-[0_20px_70px_rgba(0,0,0,0.85)]'} rounded-[2rem] p-0 w-full max-w-6xl animate-slide-up overflow-hidden relative mt-14`}>
+            <div className={`${isIpl2027 ? 'bg-[#b80054] border-b-2 border-[#dce4f0]' : 'bg-[#0f172a] border-b-2 border-[#38bdf8]'} px-10 py-5 flex items-center justify-center relative`}>
+                <div className={`absolute left-0 top-0 h-full w-3 ${isIpl2027 ? 'bg-[#00c8eb]' : 'bg-[#38bdf8]'}`}></div>
+                <h1
+                    className="text-4xl font-black text-white uppercase tracking-[0.18em] text-center italic"
+                    style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}
+                >
+                    {title}
+                </h1>
             </div>
-            <div className="p-10 max-h-[75vh] overflow-y-auto custom-scrollbar relative z-10">{children}</div>
-            <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent"></div>
+            <div className="p-8 max-h-[75vh] overflow-y-auto custom-scrollbar relative z-10">{children}</div>
+            <div className={`absolute bottom-0 left-0 w-full h-1 ${isIpl2027 ? 'bg-[#00c8eb]' : 'bg-[#38bdf8]'}`}></div>
         </div>
         <Marquee show={tickerShow} content={tickerContent} layout={layout} />
         <SpinWheelBroadcastOverlay target="OBS" />
     </div>
-));
+    );
+});
 
 const OBSOverlay: React.FC = () => {
   const { state, joinAuction, activeAuctionId } = useAuction();
@@ -192,6 +235,7 @@ const OBSOverlay: React.FC = () => {
   const lastOverlayPlayerIdRef = useRef<string | number | null>(null);
 
   const [hideBottomOverlay, setHideBottomOverlay] = useState(false);
+  const [ipl2027SoldMarquee, setIpl2027SoldMarquee] = useState(false);
   const lastPlayerIdRef = useRef<string | number | null>(null);
   const lastStatusRef = useRef<string | null>(null);
 
@@ -207,12 +251,14 @@ const OBSOverlay: React.FC = () => {
 
       if (!currentPlayerId) {
           setHideBottomOverlay(false);
+          setIpl2027SoldMarquee(false);
           return;
       }
 
       // Reset bottom overlay if player changes
       if (currentPlayerId !== lastPlayerIdRef.current) {
           setHideBottomOverlay(false);
+          setIpl2027SoldMarquee(false);
           lastPlayerIdRef.current = currentPlayerId;
       }
 
@@ -220,18 +266,36 @@ const OBSOverlay: React.FC = () => {
       if (currentStatus !== lastStatusRef.current) {
           if (currentStatus === 'SOLD' || currentStatus === 'UNSOLD') {
               setHideBottomOverlay(false);
-              const hideAfterMs = currentStatus === 'SOLD' && soldPopupMs > 0 ? soldPopupMs : 5000;
+              const baseWait = currentStatus === 'SOLD' && soldPopupMs > 0 ? soldPopupMs : 5000;
+              const hideAfterMs = state.obsLayout === 'IPL_2027' && currentStatus === 'SOLD'
+                  ? Math.max(5000, baseWait)
+                  : baseWait;
               const timer = setTimeout(() => {
                   setHideBottomOverlay(true);
               }, hideAfterMs);
+
+              let marqueeTimer: ReturnType<typeof setTimeout> | null = null;
+              if (currentStatus === 'SOLD') {
+                  setIpl2027SoldMarquee(true);
+                  marqueeTimer = setTimeout(() => {
+                      setIpl2027SoldMarquee(false);
+                  }, 5000);
+              } else {
+                  setIpl2027SoldMarquee(false);
+              }
+
               lastStatusRef.current = currentStatus;
-              return () => clearTimeout(timer);
+              return () => {
+                  clearTimeout(timer);
+                  if (marqueeTimer) clearTimeout(marqueeTimer);
+              };
           } else {
               setHideBottomOverlay(false);
+              setIpl2027SoldMarquee(false);
           }
           lastStatusRef.current = currentStatus;
       }
-  }, [display.status, display.player?.id, soldPopupMs]);
+  }, [display.status, display.player?.id, soldPopupMs, state.obsLayout]);
 
   const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -358,7 +422,9 @@ const OBSOverlay: React.FC = () => {
           let derivedStatus: 'LIVE' | 'SOLD' | 'UNSOLD' | 'FINISHED' = 'LIVE';
           if (status === AuctionStatus.Sold || currentPlayer.status === 'SOLD') derivedStatus = 'SOLD';
           else if (status === AuctionStatus.Unsold || currentPlayer.status === 'UNSOLD') derivedStatus = 'UNSOLD';
-          let resolvedBidder = highestBidder;
+          let resolvedBidder = highestBidder
+              ? (teams.find(t => String(t.id) === String(highestBidder.id) || t.name === highestBidder.name) || highestBidder)
+              : null;
           if (derivedStatus === 'SOLD' && !resolvedBidder && currentPlayer.soldTo) {
              const winningTeam = teams.find(t => t.name === currentPlayer.soldTo);
              if (winningTeam) resolvedBidder = winningTeam;
@@ -414,33 +480,34 @@ const OBSOverlay: React.FC = () => {
 
       if (type === 'SQUAD' && data?.teamId) {
           const team = state.teams.find(t => String(t.id) === String(data.teamId));
+          const isIpl2027 = state.obsLayout === 'IPL_2027';
           if (team) return (
             <OverlayCard title={team.name} {...cardProps}>
-                <div className="flex flex-col gap-8">
-                    <div className="flex items-center justify-between bg-white/5 p-6 rounded-3xl border border-white/10">
-                        <div className="flex items-center gap-6">
-                            {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-20 h-20 rounded-2xl bg-white p-1.5 object-contain shadow-xl" /> : <div className="w-20 h-20 bg-cyan-600 rounded-2xl flex items-center justify-center text-4xl font-black text-white">{team.name.charAt(0)}</div>}
-                            <div>
-                                <h3 className="text-2xl font-black text-white uppercase tracking-tighter italic">{team.name}</h3>
-                                <p className="text-cyan-400/60 font-black text-[10px] uppercase tracking-widest mt-1">SQUAD ROSTER • {team.players.length} PLAYERS</p>
+                <div className="flex flex-col gap-6">
+                    <div className={`flex items-center justify-between ${isIpl2027 ? 'bg-[#00194d] border-2 border-[#dce4f0]/60' : 'bg-[#111c36] border border-white/15'} p-6 rounded-3xl`}>
+                        <div className="flex items-center gap-6 min-w-0">
+                            {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-20 h-20 rounded-2xl bg-white p-1.5 object-contain shadow-xl shrink-0" /> : <div className="w-20 h-20 bg-cyan-600 rounded-2xl flex items-center justify-center text-4xl font-black text-white shrink-0">{team.name.charAt(0)}</div>}
+                            <div className="min-w-0">
+                                <h3 className="text-2xl font-black text-white uppercase tracking-tight italic whitespace-normal break-words leading-tight" style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}>{team.name}</h3>
+                                <p className="text-cyan-400 font-black text-[10px] uppercase tracking-widest mt-1">SQUAD ROSTER • {team.players.length} PLAYERS</p>
                             </div>
                         </div>
-                        <div className="text-right">
-                            <p className="text-white/40 text-[10px] font-black uppercase tracking-widest mb-1">Available Purse</p>
-                            <p className="text-4xl font-black text-green-400 tabular-nums italic tracking-tighter">₹{team.budget.toLocaleString()}</p>
+                        <div className="text-right shrink-0 ml-4">
+                            <p className="text-white/60 text-[10px] font-black uppercase tracking-widest mb-1">Available Purse</p>
+                            <p className="text-4xl font-black text-green-400 tabular-nums italic tracking-tighter" style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}>₹{team.budget.toLocaleString()}</p>
                         </div>
                     </div>
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                         {team.players.map((p, i) => (
-                            <div key={i} className="bg-slate-800/60 backdrop-blur-sm p-4 rounded-2xl flex items-center gap-4 border border-white/5 hover:border-cyan-500/50 transition-all shadow-xl group">
+                            <div key={i} className={`${isIpl2027 ? 'bg-[#00338d] border border-[#dce4f0]/40' : 'bg-[#13203d] border border-white/10'} p-4 rounded-2xl flex items-center gap-4 hover:border-cyan-400 transition-all shadow-xl group`}>
                                 {!(state.hidePlayerNumbers || state.draftBoardState?.hidePlayerNumbers) && (
-                                    <div className="w-10 h-10 rounded-xl bg-cyan-500 text-black flex items-center justify-center font-black text-sm italic shadow-lg group-hover:rotate-6 transition-transform">#{i+1}</div>
+                                    <div className="w-10 h-10 rounded-xl bg-cyan-500 text-black flex items-center justify-center font-black text-sm italic shadow-lg shrink-0">#{i+1}</div>
                                 )}
-                                <MediaImage src={p.photoUrl} className="w-12 h-12 rounded-xl object-cover border border-white/10" alt={p.name} />
+                                <MediaImage src={p.photoUrl} className="w-12 h-12 rounded-xl object-cover border border-white/20 shrink-0" alt={p.name} />
                                 <div className="min-w-0 flex-1">
                                     <p className="text-white font-black text-sm truncate uppercase tracking-tight italic">{p.name}</p>
                                     <div className="flex items-center gap-2">
-                                        <span className="text-[9px] text-cyan-400 font-bold uppercase tracking-widest">{p.role || p.speciality}</span>
+                                        <span className="text-[9px] text-cyan-300 font-bold uppercase tracking-widest">{p.role || p.speciality}</span>
                                         <span className="text-green-400 font-mono font-black text-xs">₹{p.soldPrice?.toLocaleString()}</span>
                                     </div>
                                 </div>
@@ -448,8 +515,8 @@ const OBSOverlay: React.FC = () => {
                         ))}
                     </div>
                     {team.players.length === 0 && (
-                        <div className="py-20 text-center flex flex-col items-center gap-4 opacity-30">
-                            <Trophy className="w-16 h-16 text-cyan-500" />
+                        <div className="py-20 text-center flex flex-col items-center gap-4 opacity-50">
+                            <Trophy className="w-16 h-16 text-cyan-400" />
                             <p className="text-xl font-black uppercase tracking-[0.3em] italic">No Signings Recorded</p>
                         </div>
                     )}
@@ -461,37 +528,34 @@ const OBSOverlay: React.FC = () => {
           const soldPlayers = state.teams.flatMap(t => t.players.map(p => ({ ...p, soldToTeam: t })))
               .sort((a, b) => (Number(b.soldPrice) || 0) - (Number(a.soldPrice) || 0))
               .slice(0, 5);
+          const isIpl2027 = state.obsLayout === 'IPL_2027';
           return (
-            <OverlayCard title="Top 5 Most Expensive Players">
+            <OverlayCard title="Top 5 Most Expensive Players" {...cardProps}>
                 <div className="space-y-4">
                     {soldPlayers.map((p, i) => (
-                        <div key={i} className="flex justify-between items-center bg-gradient-to-r from-indigo-900/30 to-black/30 p-5 rounded-3xl border-l-[8px] border-cyan-500 hover:scale-[1.02] transition-all shadow-2xl relative overflow-hidden group">
-                            <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-cyan-500/5 to-transparent pointer-events-none"></div>
-                            <div className="flex items-center gap-8 relative z-10">
-                                <div className={`text-5xl font-black italic w-16 text-center ${i === 0 ? 'text-yellow-400 drop-shadow-[0_0_15px_rgba(234,179,8,0.5)]' : i === 1 ? 'text-slate-300' : i === 2 ? 'text-orange-400' : 'text-slate-600'}`}>#{i + 1}</div>
-                                <div className="relative">
-                                    <div className="absolute inset-[-4px] bg-cyan-500 blur-xl opacity-0 group-hover:opacity-20 transition-opacity"></div>
-                                    <MediaImage src={p.photoUrl} className="w-20 h-20 rounded-2xl object-cover border-2 border-white/20 shadow-xl relative z-10"/>
-                                </div>
-                                <div>
-                                    <p className="text-white font-black text-3xl leading-none mb-2 uppercase tracking-tight italic group-hover:text-cyan-400 transition-colors">{p.name}</p>
-                                    <p className="text-cyan-400 text-[10px] uppercase font-black tracking-[0.2em] opacity-70">{p.role || p.speciality} • {p.category}</p>
+                        <div key={i} className={`flex justify-between items-center ${isIpl2027 ? 'bg-[#00338d] border-2 border-[#dce4f0]/60 border-l-[8px] border-l-[#ff2e93]' : 'bg-[#111c36] border border-white/10 border-l-[8px] border-l-cyan-500'} p-5 rounded-3xl transition-all shadow-2xl relative overflow-hidden group`}>
+                            <div className="flex items-center gap-6 relative z-10 min-w-0">
+                                <div className={`text-5xl font-black italic w-16 text-center shrink-0 ${i === 0 ? 'text-yellow-400' : i === 1 ? 'text-slate-200' : i === 2 ? 'text-orange-400' : 'text-slate-400'}`} style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}>#{i + 1}</div>
+                                <MediaImage src={p.photoUrl} className="w-20 h-20 rounded-2xl object-cover border-2 border-white/30 shadow-xl relative z-10 shrink-0"/>
+                                <div className="min-w-0">
+                                    <p className="text-white font-black text-3xl leading-none mb-2 uppercase tracking-tight italic whitespace-normal break-words" style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}>{p.name}</p>
+                                    <p className="text-cyan-300 text-[11px] uppercase font-black tracking-[0.2em]">{p.role || p.speciality} • {p.category}</p>
                                 </div>
                             </div>
-                            <div className="text-right flex items-center gap-10 relative z-10">
-                                <div className="hidden md:block">
-                                    <p className="text-[8px] text-white/40 uppercase font-black mb-1 text-right">Acquired By</p>
-                                    <p className="text-xl font-black text-white uppercase italic tracking-tighter truncate max-w-[150px]">{p.soldToTeam.name}</p>
+                            <div className="text-right flex items-center gap-6 relative z-10 shrink-0 ml-4">
+                                <div className="hidden md:block max-w-[230px]">
+                                    <p className="text-[9px] text-white/60 uppercase font-black mb-1 text-right">Acquired By</p>
+                                    <p className={`${getObsFitTeamTextClass(p.soldToTeam.name, 'md')} font-black text-white uppercase italic tracking-tight whitespace-normal break-words leading-tight text-right`} style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}>{p.soldToTeam.name}</p>
                                 </div>
-                                <div className="bg-cyan-500 text-black px-8 py-4 rounded-2xl font-black text-4xl tabular-nums italic tracking-tighter shadow-lg transform group-hover:rotate-2 transition-transform">
+                                <div className={`${isIpl2027 ? 'bg-[#b80054] text-white border-2 border-[#dce4f0]' : 'bg-cyan-500 text-black'} px-7 py-3.5 rounded-2xl font-black text-3xl tabular-nums italic tracking-tighter shadow-lg`} style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}>
                                     ₹{p.soldPrice?.toLocaleString()}
                                 </div>
                             </div>
                         </div>
                     ))}
                     {soldPlayers.length === 0 && (
-                        <div className="py-20 text-center flex flex-col items-center gap-4 opacity-30 italic font-black uppercase tracking-widest">
-                            <Gavel className="w-16 h-16 text-cyan-500" />
+                        <div className="py-20 text-center flex flex-col items-center gap-4 opacity-50 italic font-black uppercase tracking-widest">
+                            <Gavel className="w-16 h-16 text-cyan-400" />
                             <p className="text-2xl">Awaiting Big Purchases...</p>
                         </div>
                     )}
@@ -501,22 +565,139 @@ const OBSOverlay: React.FC = () => {
       }
       if (type === 'PURSES') {
           const sortedTeams = [...state.teams].sort((a,b) => b.budget - a.budget);
+          if (state.obsLayout === 'IPL_2027') {
+              const maxSlots = state.maxPlayersPerTeam || 15;
+              const emblemLogo = state.auctionLogoUrl || state.systemLogoUrl;
+              const isCompact = sortedTeams.length > 8;
+              return (
+                  <div className="min-h-screen w-full flex flex-col items-center justify-center relative p-6 lg:p-10 bg-transparent select-none font-sans">
+                      <SponsorLogo show={showSponsor} currentSponsor={state.sponsors[currentSponsorIndex]} sponsorsCount={state.sponsors.length} />
+                      <div className="w-full max-w-[1320px] rounded-[2rem] bg-[#002b80] border-[3px] border-[#dce4f0] shadow-[0_25px_90px_rgba(0,0,0,0.85)] p-6 lg:p-8 relative overflow-hidden animate-slide-up">
+                          {/* Top Header matching Infographic (Solid Colors + Metallic Trims) */}
+                          <div className="flex items-center gap-5 mb-4 relative z-10">
+                              <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                                  <div className="absolute -inset-1.5 rounded-full border-2 border-dotted border-[#dce4f0] animate-[spin_20s_linear_infinite]" />
+                                  <div className="w-full h-full rounded-full p-[4px] bg-[#b80054] border-2 border-[#dce4f0]">
+                                      <div className="w-full h-full rounded-full p-[4px] bg-[#00c8eb]">
+                                          <div className="w-full h-full rounded-full bg-[#002266] flex items-center justify-center overflow-hidden p-1.5">
+                                              {emblemLogo ? (
+                                                  <MediaImage src={emblemLogo} className="w-full h-full object-contain" referrerPolicy="no-referrer" alt="Logo" />
+                                              ) : (
+                                                  <Trophy className="w-8 h-8 text-white" />
+                                              )}
+                                          </div>
+                                      </div>
+                                  </div>
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                  <h2
+                                      className="text-3xl lg:text-4xl font-black uppercase tracking-tight text-white leading-none whitespace-normal break-words"
+                                      style={IPL2027_OBS_TEXT_3D}
+                                  >
+                                      {state.tournamentName || 'LIVE AUCTION'}
+                                  </h2>
+                                  <div className="flex items-center gap-4 mt-1.5">
+                                      <span className="text-lg lg:text-xl font-black uppercase tracking-wide text-[#00f0ff] shrink-0" style={IPL2027_OBS_TEXT_3D}>PURSE REMAINING</span>
+                                      <div className="h-[3px] flex-1 bg-[#00c8eb] rounded-full" />
+                                  </div>
+                              </div>
+                          </div>
+
+                          {/* Skewed Magenta Header Row (Solid + Metallic Border) */}
+                          <div
+                              className="p-[2px] bg-[#dce4f0] mb-1.5 relative z-10"
+                              style={{ clipPath: 'polygon(1.4% 0, 100% 0, 98.6% 100%, 0 100%)' }}
+                          >
+                              <div
+                                  className="bg-[#c4005c] grid grid-cols-[minmax(0,2.5fr)_minmax(0,1.2fr)_minmax(0,0.85fr)_minmax(0,0.9fr)] items-center px-6 py-2"
+                                  style={{ clipPath: 'polygon(1.4% 0, 100% 0, 98.6% 100%, 0 100%)' }}
+                              >
+                                  <span className="text-xl lg:text-2xl font-black uppercase text-white" style={IPL2027_OBS_TEXT_3D}>TEAMS</span>
+                                  <span className="text-[11px] font-black uppercase leading-tight text-center text-white" style={IPL2027_OBS_TEXT_3D}>FUNDS<br />REMAINING</span>
+                                  <span className="text-[11px] font-black uppercase leading-tight text-center text-white" style={IPL2027_OBS_TEXT_3D}>SLOTS<br />LEFT</span>
+                                  <span className="text-[11px] font-black uppercase leading-tight text-center text-white" style={IPL2027_OBS_TEXT_3D}>TOTAL<br />PLAYERS</span>
+                              </div>
+                          </div>
+
+                          {/* Teams Table (Solid Alternating Rows, Full Team Names) */}
+                          <div className="border-2 border-[#dce4f0] bg-[#002266] relative z-10">
+                              {sortedTeams.map((team, idx) => {
+                                  const slotsTaken = team.players?.length || 0;
+                                  const slotsRemaining = Math.max(0, maxSlots - slotsTaken);
+                                  return (
+                                      <div
+                                          key={team.id}
+                                          className={`grid grid-cols-[minmax(0,2.5fr)_minmax(0,1.2fr)_minmax(0,0.85fr)_minmax(0,0.9fr)] items-stretch border-b border-[#dce4f0]/40 last:border-b-0 ${idx % 2 === 0 ? 'bg-[#00338d]' : 'bg-[#00266b]'}`}
+                                      >
+                                          <div className={`flex items-center gap-3 px-5 ${isCompact ? 'py-1.5' : 'py-2.5'} min-w-0`}>
+                                              {team.logoUrl ? (
+                                                  <div className="w-7 h-7 rounded-full bg-white p-0.5 shrink-0 flex items-center justify-center">
+                                                      <MediaImage src={team.logoUrl} className="w-full h-full object-contain rounded-full" alt={team.name} />
+                                                  </div>
+                                              ) : (
+                                                  <div className="w-7 h-7 rounded-full bg-[#0044b5] border border-[#dce4f0] shrink-0 flex items-center justify-center text-xs font-black text-white">
+                                                      {team.name.charAt(0)}
+                                                  </div>
+                                              )}
+                                              <span
+                                                  className={`${getObsFitTeamTextClass(team.name, isCompact ? 'sm' : 'md')} font-black uppercase text-white whitespace-normal break-words leading-tight`}
+                                                  style={IPL2027_OBS_TEXT_3D}
+                                              >
+                                                  {team.name}
+                                              </span>
+                                          </div>
+                                          <div className="bg-[#b80054] border-l border-[#dce4f0]/40 flex items-center justify-center px-2">
+                                              <span className={`${isCompact ? 'text-base' : 'text-lg lg:text-xl'} font-black text-white tabular-nums whitespace-nowrap`} style={IPL2027_OBS_TEXT_3D}>
+                                                  {formatIpl2027ObsAmount(team.budget)}
+                                              </span>
+                                          </div>
+                                          <div className="bg-[#0044a8] border-l border-[#dce4f0]/40 flex items-center justify-center px-2">
+                                              <span className={`${isCompact ? 'text-base' : 'text-lg lg:text-xl'} font-black text-white tabular-nums`} style={IPL2027_OBS_TEXT_3D}>{slotsRemaining}</span>
+                                          </div>
+                                          <div className="bg-[#b80054] border-l border-[#dce4f0]/40 flex items-center justify-center px-2">
+                                              <span className={`${isCompact ? 'text-base' : 'text-lg lg:text-xl'} font-black text-white tabular-nums`} style={IPL2027_OBS_TEXT_3D}>{slotsTaken}</span>
+                                          </div>
+                                      </div>
+                                  );
+                              })}
+                          </div>
+
+                          {/* Bottom Footer Bar (Solid + Metallic Border) */}
+                          <div
+                              className="p-[2px] bg-[#dce4f0] mt-2.5 relative z-10"
+                              style={{ clipPath: 'polygon(1.6% 0, 98.4% 0, 100% 100%, 0 100%)' }}
+                          >
+                              <div
+                                  className="bg-[#b80054] px-8 py-2 flex items-center justify-between text-sm lg:text-base font-black uppercase text-white"
+                                  style={{ clipPath: 'polygon(1.6% 0, 98.4% 0, 100% 100%, 0 100%)', ...IPL2027_OBS_TEXT_3D }}
+                              >
+                                  <span>SQUAD LIMIT: UP TO {maxSlots} PLAYERS</span>
+                                  <span>ACTIVE FRANCHISES: {sortedTeams.length}</span>
+                              </div>
+                          </div>
+                      </div>
+                      <Marquee show={tickerShow} content={marqueeContent} layout={state.obsLayout} />
+                      <SpinWheelBroadcastOverlay target="OBS" />
+                  </div>
+              );
+          }
+
           return (
-            <OverlayCard title="Purse Remaining">
-                <div className="grid grid-cols-2 gap-6">
+            <OverlayCard title="Purse Remaining" {...cardProps}>
+                <div className="grid grid-cols-2 gap-5">
                     {sortedTeams.map((team, i) => (
-                        <div key={team.id} className="flex justify-between items-center bg-white/5 p-6 rounded-[1.5rem] border border-white/5 relative overflow-hidden group hover:bg-white/10 transition-all">
-                            <div className={`absolute left-0 top-0 h-full w-2 transition-colors ${i === 0 ? 'bg-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.5)]' : 'bg-cyan-500 shadow-[0_0_15px_rgba(6,182,212,0.5)]'}`}></div>
-                            <div className="flex items-center gap-5 pl-4">
-                                {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-14 h-14 object-contain bg-white rounded-xl p-1 shadow-lg group-hover:scale-110 transition-transform"/> : <div className="w-14 h-14 bg-slate-800 rounded-xl flex items-center justify-center font-black text-xl text-white italic">{team.name.charAt(0)}</div>}
-                                <div>
-                                    <span className="text-white font-black text-lg uppercase tracking-tight block truncate max-w-[140px] italic">{team.name}</span>
-                                    <span className="text-white/30 text-[8px] font-bold uppercase tracking-widest">{team.teamCode}</span>
+                        <div key={team.id} className="flex justify-between items-center bg-[#111c36] p-5 rounded-[1.5rem] border border-white/15 relative overflow-hidden group transition-all">
+                            <div className={`absolute left-0 top-0 h-full w-2 ${i === 0 ? 'bg-yellow-500' : 'bg-cyan-500'}`}></div>
+                            <div className="flex items-center gap-4 pl-3 min-w-0">
+                                {team.logoUrl ? <MediaImage src={team.logoUrl} className="w-14 h-14 object-contain bg-white rounded-xl p-1 shadow-lg shrink-0"/> : <div className="w-14 h-14 bg-slate-800 rounded-xl flex items-center justify-center font-black text-xl text-white italic shrink-0">{team.name.charAt(0)}</div>}
+                                <div className="min-w-0">
+                                    <span className={`${getObsFitTeamTextClass(team.name, 'md')} text-white font-black uppercase tracking-tight block whitespace-normal break-words leading-tight italic`}>{team.name}</span>
+                                    <span className="text-white/50 text-[9px] font-bold uppercase tracking-widest">{team.teamCode}</span>
                                 </div>
                             </div>
-                            <div className="text-right">
-                                <p className="text-[8px] text-zinc-500 font-black uppercase mb-1">Available</p>
-                                <span className="text-green-400 font-mono font-black text-3xl tabular-nums italic tracking-tighter group-hover:text-green-300 transition-colors">₹{team.budget.toLocaleString()}</span>
+                            <div className="text-right shrink-0 ml-3">
+                                <p className="text-[8px] text-zinc-400 font-black uppercase mb-1">Available</p>
+                                <span className="text-green-400 font-mono font-black text-2xl lg:text-3xl tabular-nums italic tracking-tighter">₹{team.budget.toLocaleString()}</span>
                             </div>
                         </div>
                     ))}
@@ -526,33 +707,33 @@ const OBSOverlay: React.FC = () => {
       }
       if (type === 'UNSOLD') {
           const unsoldPlayers = state.players.filter(p => p.status === 'UNSOLD');
+          const isIpl2027 = state.obsLayout === 'IPL_2027';
           return (
-            <OverlayCard title="Unsold Player List">
+            <OverlayCard title="Unsold Player List" {...cardProps}>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
                     {unsoldPlayers.map((p, i) => (
-                        <div key={i} className="bg-slate-900/80 border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl group hover:border-red-500/50 transition-all">
-                            <div className="h-48 relative overflow-hidden">
-                                <MediaImage src={p.photoUrl} className="w-full h-full object-cover grayscale transition-transform duration-500 group-hover:scale-110" />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
-                                <div className="absolute top-4 left-4 bg-red-600 text-white px-3 py-1 rounded-lg text-[8px] font-black uppercase tracking-widest shadow-lg">UNSOLD</div>
+                        <div key={i} className={`${isIpl2027 ? 'bg-[#00338d] border-2 border-[#dce4f0]/60' : 'bg-[#111c36] border border-white/15'} rounded-[2rem] overflow-hidden shadow-2xl group hover:border-red-500 transition-all`}>
+                            <div className="h-48 relative overflow-hidden bg-[#0a1224]">
+                                <MediaImage src={p.photoUrl} className="w-full h-full object-cover object-top grayscale transition-transform duration-500 group-hover:scale-110" />
+                                <div className="absolute top-4 left-4 bg-red-600 text-white px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-lg">UNSOLD</div>
                             </div>
                             <div className="p-5">
-                                <h3 className="text-xl font-black text-white uppercase italic tracking-tighter truncate mb-3">{p.name}</h3>
-                                <div className="flex justify-between items-center bg-black/40 p-3 rounded-xl border border-white/5">
+                                <h3 className="text-xl font-black text-white uppercase italic tracking-tighter truncate mb-3" style={isIpl2027 ? IPL2027_OBS_TEXT_3D : undefined}>{p.name}</h3>
+                                <div className={`flex justify-between items-center ${isIpl2027 ? 'bg-[#001d5c] border border-[#dce4f0]/30' : 'bg-[#0b1326] border border-white/10'} p-3 rounded-xl`}>
                                     <div>
-                                        <p className="text-white/30 text-[7px] font-black uppercase mb-0">Base</p>
-                                        <p className="text-yellow-500 font-black font-mono text-sm leading-none mt-1">₹{getEffectiveBasePrice(p, state.categories).toLocaleString()}</p>
+                                        <p className="text-white/50 text-[7px] font-black uppercase mb-0">Base</p>
+                                        <p className="text-yellow-400 font-black font-mono text-sm leading-none mt-1">₹{getEffectiveBasePrice(p, state.categories).toLocaleString()}</p>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-white/30 text-[7px] font-black uppercase mb-0">Role</p>
-                                        <p className="text-cyan-400 text-[10px] font-black uppercase leading-none mt-1 italic">{p.role || p.speciality}</p>
+                                        <p className="text-white/50 text-[7px] font-black uppercase mb-0">Role</p>
+                                        <p className="text-cyan-300 text-[10px] font-black uppercase leading-none mt-1 italic">{p.role || p.speciality}</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     ))}
                     {unsoldPlayers.length === 0 && (
-                        <div className="col-span-full py-20 text-center opacity-30 italic font-black uppercase tracking-widest">
+                        <div className="col-span-full py-20 text-center opacity-50 italic font-black uppercase tracking-widest">
                             <p className="text-2xl">No Players Left Unsold</p>
                         </div>
                     )}
@@ -564,9 +745,9 @@ const OBSOverlay: React.FC = () => {
 
   if (display.status === 'FINISHED') return (
     <div className="min-h-screen w-full flex flex-col items-center justify-center relative">
-      <div className="bg-green-900/90 text-white px-16 py-8 rounded-3xl border-4 border-green-500 shadow-[0_0_50px_rgba(34,197,94,0.5)] animate-bounce-in text-center">
-        <h1 className="text-4xl md:text-6xl font-black tracking-widest uppercase text-green-400 mb-2">AUCTION</h1>
-        <h1 className="text-4xl md:text-6xl font-black tracking-widest uppercase text-white">COMPLETED</h1>
+      <div className={`${state.obsLayout === 'IPL_2027' ? 'bg-[#002b80] border-4 border-[#dce4f0] shadow-[0_0_60px_rgba(0,0,0,0.75)]' : 'bg-green-900 border-4 border-green-500 shadow-[0_0_50px_rgba(34,197,94,0.5)]'} text-white px-16 py-8 rounded-3xl animate-bounce-in text-center`}>
+        <h1 className={`text-4xl md:text-6xl font-black tracking-widest uppercase mb-2 ${state.obsLayout === 'IPL_2027' ? 'text-[#00f0ff]' : 'text-green-400'}`} style={state.obsLayout === 'IPL_2027' ? IPL2027_OBS_TEXT_3D : undefined}>AUCTION</h1>
+        <h1 className="text-4xl md:text-6xl font-black tracking-widest uppercase text-white" style={state.obsLayout === 'IPL_2027' ? IPL2027_OBS_TEXT_3D : undefined}>COMPLETED</h1>
       </div>
       <Marquee show={state.sponsorConfig?.showTickerOnOBS ?? state.sponsorConfig?.showHighlights ?? false} content={marqueeContent} layout={state.obsLayout} />
       <SpinWheelBroadcastOverlay target="OBS" />
@@ -575,8 +756,8 @@ const OBSOverlay: React.FC = () => {
 
   if (display.status === 'WAITING' || !display.player) return (
     <div className="min-h-screen w-full flex flex-col items-center justify-end pb-20 relative">
-      <div className="bg-slate-900/90 text-white px-12 py-4 rounded-full border-2 border-cyan-500/50 shadow-[0_0_30px_rgba(6,182,212,0.3)] animate-pulse mb-10">
-        <h1 className="text-2xl font-bold tracking-[0.5em] uppercase text-cyan-400">{state.status === AuctionStatus.NotStarted ? "AUCTION STARTING SOON" : "WAITING FOR AUCTION"}</h1>
+      <div className={`${state.obsLayout === 'IPL_2027' ? 'bg-[#b80054] border-2 border-[#dce4f0] shadow-[0_12px_35px_rgba(0,0,0,0.75)]' : 'bg-slate-900 border-2 border-cyan-500 shadow-[0_0_30px_rgba(6,182,212,0.3)]'} text-white px-12 py-4 rounded-full animate-pulse mb-10`}>
+        <h1 className={`text-2xl font-bold tracking-[0.5em] uppercase ${state.obsLayout === 'IPL_2027' ? 'text-white' : 'text-cyan-400'}`} style={state.obsLayout === 'IPL_2027' ? IPL2027_OBS_TEXT_3D : undefined}>{state.status === AuctionStatus.NotStarted ? "AUCTION STARTING SOON" : "WAITING FOR AUCTION"}</h1>
       </div>
       <Marquee show={state.sponsorConfig?.showTickerOnOBS ?? state.sponsorConfig?.showHighlights ?? false} content={marqueeContent} layout={state.obsLayout} />
       <SpinWheelBroadcastOverlay target="OBS" />
@@ -878,6 +1059,224 @@ const OBSOverlay: React.FC = () => {
                  <IPLTicker teams={state.teams} systemLogoUrl={state.systemLogoUrl} />
             </div>
         )}
+        {layout === 'IPL_2027' && (() => {
+            const effectiveBase = player ? getEffectiveBasePrice(player, state.categories) : 0;
+            const showTicker = state.sponsorConfig?.showTickerOnOBS ?? state.sponsorConfig?.showHighlights ?? false;
+            const playerSub = [player?.category, player?.role || player?.speciality].filter(Boolean).join(' • ');
+
+            return (
+                <div className="min-h-screen w-full relative font-sans overflow-hidden bg-transparent select-none">
+                    <style>{`
+                        @keyframes ipl2027-sold-bg {
+                            0%, 100% { background-color: #c4005c; }
+                            25% { background-color: #0044b5; }
+                            50% { background-color: #047857; }
+                            75% { background-color: #b45309; }
+                        }
+                        @keyframes ipl2027-sold-marquee {
+                            0% { transform: translateX(0); }
+                            100% { transform: translateX(-50%); }
+                        }
+                    `}</style>
+
+                    <AnimatePresence>
+                        {!hideBottomOverlay && (
+                            <motion.div
+                                initial={{ y: 120, opacity: 0 }}
+                                animate={{ y: 0, opacity: 1 }}
+                                exit={{ y: 120, opacity: 0 }}
+                                transition={{ type: 'spring', damping: 24, stiffness: 180 }}
+                                className={`fixed left-1/2 -translate-x-1/2 z-30 flex flex-col items-center justify-end pointer-events-none w-[94vw] max-w-[1040px] ${showTicker ? 'bottom-12' : 'bottom-4'}`}
+                            >
+                                {/* Centered Circular Portrait tucked cleanly behind Center Name Trapezoid */}
+                                <div className="relative -mb-7 z-10 flex items-center justify-center">
+                                    {/* Animated Rotating Outer White Dotted Ring */}
+                                    <div className="w-[188px] h-[188px] rounded-full border-[3px] border-dotted border-white animate-[spin_18s_linear_infinite] flex items-center justify-center pointer-events-none" />
+                                    {/* Counter-Rotating Cyan/Magenta Metallic Design Pattern Ring */}
+                                    <div className="absolute inset-[5px] rounded-full border-[3px] border-dashed border-[#00f0ff] animate-[spin_12s_linear_infinite_reverse] pointer-events-none" />
+                                    {/* Solid Magenta & Cyan Frame */}
+                                    <div className="absolute inset-[10px] rounded-full p-[6px] bg-[#c4005c] border-2 border-[#dce4f0] shadow-[0_0_25px_rgba(0,0,0,0.75)]">
+                                        <div className="w-full h-full rounded-full p-[4px] bg-[#00c8eb] border-2 border-[#00f0ff]">
+                                            <div className="w-full h-full rounded-full bg-[#003c52] overflow-hidden relative">
+                                                <MediaImage src={player?.photoUrl} highRes className="w-full h-full object-cover object-top" referrerPolicy="no-referrer" alt={player?.name} />
+                                                {status === 'UNSOLD' && (
+                                                    <div className="absolute inset-0 bg-[#9b0042]/85 flex items-center justify-center">
+                                                        <span className="text-white font-black text-xl uppercase tracking-widest border-2 border-white px-3 py-1 -rotate-12" style={IPL2027_OBS_TEXT_3D}>UNSOLD</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Center Overlay Trapezoid Assembly + Team Plate + Overlay-Only 5s SOLD Marquee */}
+                                <div className="relative z-20 w-full flex flex-col items-center">
+                                    <div className="relative w-full">
+                                        {/* Three Connected Metallic-Trimmed Trapezoids (Solid Colors Only + 3D Text) */}
+                                        <div className="relative z-10 w-full flex items-stretch justify-center">
+                                            {/* Left Wing: BASE PRICE */}
+                                            <div
+                                                className="w-[29%] -mr-4 p-[2.5px] bg-[#dce4f0] shadow-[0_8px_25px_rgba(0,0,0,0.65)]"
+                                                style={{ clipPath: 'polygon(0 0, 96% 0, 100% 100%, 7% 100%)' }}
+                                            >
+                                                <div
+                                                    className="h-full bg-[#3d021e] flex flex-col justify-between py-2.5 px-4 text-center"
+                                                    style={{ clipPath: 'polygon(0 0, 96% 0, 100% 100%, 7% 100%)' }}
+                                                >
+                                                    <span className="text-white font-black text-xs lg:text-base uppercase tracking-wider leading-tight" style={IPL2027_OBS_TEXT_3D}>
+                                                        BASE PRICE
+                                                    </span>
+                                                    <div className="h-[2px] w-[86%] mx-auto bg-[#dce4f0] my-1" />
+                                                    <span className="text-white font-black text-xl lg:text-3xl tabular-nums tracking-tight leading-none" style={IPL2027_OBS_TEXT_3D}>
+                                                        {formatIpl2027ObsAmount(effectiveBase)}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* Center Wing: PLAYER NAME (+ Category / Role) */}
+                                            <div
+                                                className="w-[44%] z-10 p-[3px] bg-[#dce4f0] shadow-[0_10px_30px_rgba(0,0,0,0.75)]"
+                                                style={{ clipPath: 'polygon(0 0, 100% 0, 93% 100%, 7% 100%)' }}
+                                            >
+                                                <div
+                                                    className="h-full bg-[#d10063] flex flex-col items-center justify-center px-8 py-3 text-center"
+                                                    style={{ clipPath: 'polygon(0 0, 100% 0, 93% 100%, 7% 100%)' }}
+                                                >
+                                                    <h1
+                                                        className="text-white font-black text-2xl md:text-3xl lg:text-[2.1rem] uppercase tracking-tight leading-none whitespace-normal break-words max-w-full"
+                                                        style={IPL2027_OBS_TEXT_3D}
+                                                    >
+                                                        {player?.name}
+                                                    </h1>
+                                                    {playerSub && (
+                                                        <p className="text-[#dce4f0] font-extrabold text-[10px] lg:text-xs uppercase tracking-[0.18em] mt-1.5 whitespace-normal break-words max-w-[92%]" style={IPL2027_OBS_TEXT_3D}>
+                                                            {playerSub}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Right Wing: CURRENT BID */}
+                                            <div
+                                                className="w-[29%] -ml-4 p-[2.5px] bg-[#dce4f0] shadow-[0_8px_25px_rgba(0,0,0,0.65)]"
+                                                style={{ clipPath: 'polygon(4% 0, 100% 0, 93% 100%, 0 100%)' }}
+                                            >
+                                                <div
+                                                    className="h-full bg-[#3d021e] flex flex-col justify-between py-2 px-4 text-center"
+                                                    style={{ clipPath: 'polygon(4% 0, 100% 0, 93% 100%, 0 100%)' }}
+                                                >
+                                                    <span className="text-white font-black text-xs lg:text-base uppercase tracking-wider leading-tight" style={IPL2027_OBS_TEXT_3D}>
+                                                        {bidder ? 'CURRENT BID' : 'OPENING BID'}
+                                                    </span>
+                                                    <div className="h-[2px] w-[86%] mx-auto bg-[#dce4f0] my-1" />
+                                                    <motion.span
+                                                        key={bid}
+                                                        initial={{ scale: 1.08 }}
+                                                        animate={{ scale: 1 }}
+                                                        className="text-white font-black text-xl lg:text-3xl tabular-nums tracking-tight leading-none"
+                                                        style={IPL2027_OBS_TEXT_3D}
+                                                    >
+                                                        {formatIpl2027ObsAmount(bid)}
+                                                    </motion.span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Current Bidding Team Bar attached cleanly inside the centered overlay (Logo + FULL Name) */}
+                                        {bidder && (
+                                            <div className="w-full flex justify-center -mt-[2px] relative z-20">
+                                                <div
+                                                    className="p-[2px] bg-[#dce4f0] max-w-[82%] shadow-[0_10px_25px_rgba(0,0,0,0.75)]"
+                                                    style={{ clipPath: 'polygon(0 0, 100% 0, 96% 100%, 4% 100%)' }}
+                                                >
+                                                    <div
+                                                        className="bg-[#002e7a] px-7 py-1.5 flex items-center justify-center gap-3"
+                                                        style={{ clipPath: 'polygon(0 0, 100% 0, 96% 100%, 4% 100%)' }}
+                                                    >
+                                                        <span className="text-[#00f0ff] font-black text-[10px] lg:text-xs uppercase tracking-[0.2em] shrink-0" style={IPL2027_OBS_TEXT_3D}>
+                                                            {status === 'SOLD' ? 'SOLD TO' : 'BIDDING TEAM'}
+                                                        </span>
+                                                        <div className="w-8 h-8 rounded-full bg-white border-2 border-[#dce4f0] p-0.5 flex items-center justify-center shrink-0">
+                                                            {bidder.logoUrl ? (
+                                                                <MediaImage src={bidder.logoUrl} className="w-full h-full object-contain rounded-full" referrerPolicy="no-referrer" alt={bidder.name} />
+                                                            ) : (
+                                                                <span className="font-black text-xs text-[#002e7a]">{bidder.name.charAt(0)}</span>
+                                                            )}
+                                                        </div>
+                                                        <span
+                                                            className={`${getObsFitTeamTextClass(bidder.name, 'md')} font-black uppercase text-white whitespace-normal break-words leading-tight text-center`}
+                                                            style={IPL2027_OBS_TEXT_3D}
+                                                        >
+                                                            {bidder.name}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* 5-Second Color-Changing SOLD Marquee Covering ONLY the Centered Overlay Area */}
+                                        <AnimatePresence>
+                                            {ipl2027SoldMarquee && status === 'SOLD' && (
+                                                <motion.div
+                                                    initial={{ opacity: 0 }}
+                                                    animate={{ opacity: 1 }}
+                                                    exit={{ opacity: 0 }}
+                                                    transition={{ duration: 0.2 }}
+                                                    className="absolute inset-0 z-30 border-[3px] border-[#dce4f0] overflow-hidden flex flex-col justify-between shadow-[0_12px_40px_rgba(0,0,0,0.85)]"
+                                                    style={{ animation: 'ipl2027-sold-bg 1.6s linear infinite' }}
+                                                >
+                                                    {/* Fast-scrolling SOLD Marquee */}
+                                                    <div className="w-full flex-1 flex items-center overflow-hidden whitespace-nowrap">
+                                                        <div className="flex w-max will-change-transform" style={{ animation: 'ipl2027-sold-marquee 6s linear infinite' }}>
+                                                            {[0, 1].map((dup) => (
+                                                                <div key={dup} className="flex shrink-0 items-center">
+                                                                    {Array.from({ length: 8 }).map((_, idx) => (
+                                                                        <span
+                                                                            key={idx}
+                                                                            className="mx-6 text-3xl lg:text-5xl font-black uppercase italic tracking-wider text-white flex items-center gap-4"
+                                                                            style={IPL2027_OBS_TEXT_3D}
+                                                                        >
+                                                                            <span>★</span>
+                                                                            <span>SOLD</span>
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Winning Team & Price Strip inside ONLY the overlay */}
+                                                    {bidder && (
+                                                        <div className="bg-[#001d5c] border-t-2 border-[#dce4f0] px-6 py-1.5 flex items-center justify-between gap-4">
+                                                            <div className="flex items-center gap-3 min-w-0">
+                                                                <div className="w-8 h-8 rounded-full bg-white border border-[#dce4f0] p-0.5 flex items-center justify-center shrink-0">
+                                                                    {bidder.logoUrl ? (
+                                                                        <MediaImage src={bidder.logoUrl} className="w-full h-full object-contain rounded-full" referrerPolicy="no-referrer" alt={bidder.name} />
+                                                                    ) : (
+                                                                        <span className="font-black text-xs text-[#001d5c]">{bidder.name.charAt(0)}</span>
+                                                                    )}
+                                                                </div>
+                                                                <span className={`${getObsFitTeamTextClass(bidder.name, 'md')} font-black uppercase text-white whitespace-normal break-words leading-tight`} style={IPL2027_OBS_TEXT_3D}>
+                                                                    {bidder.name}
+                                                                </span>
+                                                            </div>
+                                                            <span className="text-xl lg:text-2xl font-black text-[#00f0ff] tabular-nums shrink-0" style={IPL2027_OBS_TEXT_3D}>
+                                                                {formatIpl2027ObsAmount(bid)}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            );
+        })()}
+
         {(layout === 'STANDARD' || layout === 'EMERALD_GOLD') && (() => {
             const isSold = status === 'SOLD';
             const isUnsold = status === 'UNSOLD';
@@ -1251,11 +1650,16 @@ const OBSOverlay: React.FC = () => {
                 </AnimatePresence>
             </div>
         )}
-        <Marquee show={state.sponsorConfig?.showTickerOnOBS ?? state.sponsorConfig?.showHighlights ?? false} content={marqueeContent} layout={state.obsLayout} />
+        <Marquee
+            show={state.sponsorConfig?.showTickerOnOBS ?? state.sponsorConfig?.showHighlights ?? false}
+            content={marqueeContent}
+            layout={state.obsLayout}
+            aboveTicker={layout === 'IPL'}
+        />
 
-        {/* Full Bottom-Covering Announcement Overlay (3-second duration) */}
+        {/* Full Bottom-Covering Announcement Overlay (disabled for IPL_2027 so SOLD stays strictly inside center overlay) */}
         <AnimatePresence>
-            {activeAlert && activeAlert.show && layout !== 'STANDARD' && layout !== 'EMERALD_GOLD' && (
+            {activeAlert && activeAlert.show && layout !== 'STANDARD' && layout !== 'EMERALD_GOLD' && layout !== 'IPL_2027' && (
                 <motion.div 
                     initial={{ y: 250, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
@@ -1263,7 +1667,7 @@ const OBSOverlay: React.FC = () => {
                     transition={{ type: "spring", stiffness: 220, damping: 20 }}
                     className={`fixed bottom-0 left-0 w-full z-[999] flex flex-col bg-zinc-950 font-sans border-t-4 transition-all duration-300 ${
                         activeAlert.type === 'SOLD' 
-                            ? 'border-amber-500 shadow-[0_-15px_40px_rgba(234,179,8,0.45)]' 
+                            ? 'border-amber-500 shadow-[0_-15px_40px_rgba(234,179,8,0.45)]'
                             : 'border-red-500 shadow-[0_-15px_40px_rgba(239,68,68,0.45)]'
                     }`}
                     style={{ height: '220px' }}
@@ -1271,7 +1675,7 @@ const OBSOverlay: React.FC = () => {
                     {/* Marquee Stripe */}
                     <div className={`w-full overflow-hidden whitespace-nowrap py-1.5 font-black uppercase text-xs tracking-[0.3em] relative z-20 ${
                         activeAlert.type === 'SOLD' 
-                            ? 'bg-amber-500 text-black' 
+                            ? 'bg-amber-500 text-black'
                             : 'bg-red-500 text-white'
                     }`}>
                         <div className="flex animate-marquee-fast w-max will-change-transform">
@@ -1284,11 +1688,11 @@ const OBSOverlay: React.FC = () => {
                     </div>
 
                     {/* Announcement Main Content Area */}
-                    <div className="flex-1 flex items-center justify-between px-16 relative z-10 bg-slate-950/95">
+                    <div className="flex-1 flex items-center justify-between px-16 relative z-10 bg-slate-950">
                         {activeAlert.type === 'SOLD' ? (
                             <>
                                 <div className="flex items-center gap-8">
-                                    <div className="w-24 h-24 bg-white/95 rounded-2xl p-2 border-4 border-amber-500 flex items-center justify-center shadow-2xl shrink-0">
+                                    <div className="w-24 h-24 bg-white rounded-2xl p-2 border-4 border-amber-500 flex items-center justify-center shadow-2xl shrink-0">
                                          {activeAlert.teamLogo ? (
                                              <MediaImage src={activeAlert.teamLogo} className="w-full h-full object-contain" alt="" />
                                          ) : (
@@ -1302,16 +1706,16 @@ const OBSOverlay: React.FC = () => {
                                         <h2 className="text-white text-5xl font-black italic tracking-tighter leading-none uppercase">
                                             {activeAlert.teamName}
                                         </h2>
-                                        <div className="text-zinc-400 font-bold text-sm mt-1 uppercase">
-                                            SIGNED PLAYER: <span className="text-white font-black text-lg tracking-tight bg-white/5 py-0.5 px-2.5 rounded border border-white/10 ml-1.5">{activeAlert.playerName}</span>
+                                        <div className="text-zinc-300 font-bold text-sm mt-1 uppercase">
+                                            SIGNED PLAYER: <span className="text-white font-black text-lg tracking-tight bg-white/10 py-0.5 px-2.5 rounded border border-white/15 ml-1.5">{activeAlert.playerName}</span>
                                         </div>
                                     </div>
                                 </div>
                                 
                                 <div className="text-right">
-                                    <div className="text-amber-500/70 font-extrabold text-[10px] tracking-widest uppercase mb-1">WINNING INVEST</div>
-                                    <p className="text-amber-400 font-black text-6xl italic tracking-tighter leading-none glow-text-gold drop-shadow-[0_0_20px_rgba(234,179,8,0.5)]">
-                                        ₹ {activeAlert.price?.toLocaleString()}
+                                    <div className="text-amber-500/70 font-extrabold text-[10px] tracking-widest uppercase mb-1">WINNING BID</div>
+                                    <p className="text-amber-400 glow-text-gold drop-shadow-[0_0_20px_rgba(234,179,8,0.5)] font-black text-6xl italic tracking-tighter leading-none">
+                                        {`₹ ${activeAlert.price?.toLocaleString()}`}
                                     </p>
                                 </div>
                             </>
